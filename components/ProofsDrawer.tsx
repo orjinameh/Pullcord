@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
+import { useReducedMotionSafe } from '@/lib/use-reduced-motion-safe';
 import { Check, Copy, ExternalLink, Printer, Shield, X } from 'lucide-react';
 import { MLDSA_CONTEXT } from '@/lib/pullcord/crypto';
 import { shortHash, type ProofRecord } from '@/lib/proof-model';
@@ -23,7 +24,7 @@ export function ProofsDrawer({
   vaultContractId,
   mode,
 }: ProofsDrawerProps) {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = useReducedMotionSafe();
   const drawerRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
 

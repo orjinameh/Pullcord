@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState, useSyncExternalStore } from 'react';
-import { useReducedMotion } from 'motion/react';
+import { useReducedMotionSafe } from '@/lib/use-reduced-motion-safe';
 
 const TOUCH_QUERY = '(hover: none), (pointer: coarse)';
 
@@ -40,7 +40,7 @@ export function IsoStage({
   baseRotateY = 0,
   isActive = true,
 }: IsoStageProps) {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = useReducedMotionSafe();
   const containerRef = useRef<HTMLDivElement>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const isTouch = useSyncExternalStore(

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { useReducedMotion } from 'motion/react';
+import { useReducedMotionSafe } from '@/lib/use-reduced-motion-safe';
 
 interface CountUpNumberProps {
   value: number;
@@ -20,7 +20,7 @@ export function CountUpNumber({
   durationMs = 680,
   className = '',
 }: CountUpNumberProps) {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = useReducedMotionSafe();
   const [display, setDisplay] = useState(value);
   const fromRef = useRef(value);
 

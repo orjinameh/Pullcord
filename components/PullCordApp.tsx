@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
+import { useReducedMotionSafe } from '@/lib/use-reduced-motion-safe';
 import { Check, Copy, FileCheck2, LogOut, Wallet } from 'lucide-react';
 import { PullCordClient, type DemoSession } from '@/lib/pullcord';
 import { formatTokenAmount, computeRescueFingerprint } from '@/lib/pullcord/crypto';
@@ -49,7 +50,7 @@ function parseTabHash(hash: string): TabId {
 }
 
 export function PullCordApp() {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = useReducedMotionSafe();
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [docVisible, setDocVisible] = useState(true);
 

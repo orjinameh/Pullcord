@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useReducedMotionSafe } from '@/lib/use-reduced-motion-safe';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { IsoBlock, IsoStage, Coin3D, Key3D, Cord3D, Lock3D, Shield3D } from '@/components/three-d';
 
@@ -45,8 +46,8 @@ const LANES: Array<{
 ];
 
 export function HomeTab({ isActive, onProtect, onWatchDemo }: HomeTabProps) {
-  const prefersReducedMotion = useReducedMotion();
-  const [phase, setPhase] = useState<StoryPhase>(prefersReducedMotion ? 4 : 0);
+  const prefersReducedMotion = useReducedMotionSafe();
+  const [phase, setPhase] = useState<StoryPhase>(0);
   const [selectedLane, setSelectedLane] = useState<LaneId>('hold');
 
   useEffect(() => {
@@ -72,10 +73,11 @@ export function HomeTab({ isActive, onProtect, onWatchDemo }: HomeTabProps) {
     };
   }, [prefersReducedMotion, isActive]);
 
-  const cordDropped = phase >= 3;
-  const vaultClosed = phase >= 3;
-  const coinsSlipping = phase === 2;
-  const thiefActive = phase >= 1 && phase <= 2;
+  const displayPhase: StoryPhase = prefersReducedMotion ? 4 : phase;
+  const cordDropped = displayPhase >= 3;
+  const vaultClosed = displayPhase >= 3;
+  const coinsSlipping = displayPhase === 2;
+  const thiefActive = displayPhase >= 1 && displayPhase <= 2;
 
   return (
     <div className="relative mx-auto my-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5 sm:gap-6 sm:px-6 lg:gap-7">
@@ -162,7 +164,7 @@ export function HomeTab({ isActive, onProtect, onWatchDemo }: HomeTabProps) {
                 animate={
                   thiefActive
                     ? { x: 24, y: -4 }
-                    : phase >= 3
+                    : displayPhase >= 3
                       ? { x: -16, y: 0 }
                       : { x: 0, y: 0 }
                 }
@@ -180,13 +182,13 @@ export function HomeTab({ isActive, onProtect, onWatchDemo }: HomeTabProps) {
                   animate={
                     thiefActive
                       ? { x: 22, rotate: -6 }
-                      : phase >= 3
+                      : displayPhase >= 3
                         ? { x: -8, rotate: 24, y: 10 }
                         : { x: 0, rotate: 0 }
                   }
                   transition={{ type: 'spring', stiffness: 180, damping: 15 }}
                 >
-                  <Key3D size={56} hue="coral" snapped={phase >= 3} />
+                  <Key3D size={56} hue="coral" snapped={displayPhase >= 3} />
                 </motion.div>
               </motion.div>
 
