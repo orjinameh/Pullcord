@@ -59,7 +59,7 @@ export async function connectWallet(kind: WalletKind): Promise<ConnectedWallet> 
       );
     }
     StellarWalletsKit.setWallet(FREIGHTER_ID);
-    const { address } = await StellarWalletsKit.getAddress();
+    const { address } = await StellarWalletsKit.fetchAddress();
     const net = await StellarWalletsKit.getNetwork();
     if (
       net.networkPassphrase &&
@@ -76,7 +76,7 @@ export async function connectWallet(kind: WalletKind): Promise<ConnectedWallet> 
   }
 
   StellarWalletsKit.setWallet(ALBEDO_ID);
-  const { address } = await StellarWalletsKit.getAddress();
+  const { address } = await StellarWalletsKit.fetchAddress();
   const wallet: ConnectedWallet = { kind, address };
   persistWallet(wallet);
   return wallet;
