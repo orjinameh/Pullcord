@@ -1,77 +1,84 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { Check, Copy, FileCheck2, LogOut, Wallet } from 'lucide-react';
+import { PullCordClient, type DemoSession } from '@/lib/pullcord';
+import { formatTokenAmount, computeRescueFingerprint } from '@/lib/pullcord/crypto';
 import { TESTNET_DEPLOYMENT } from '@/lib/deployments';
 import {
-  PullCordClient,
-  formatTokenAmount,
-  type DemoSession,
-  type HealthResponse,
-} from '@/lib/pullcord';
-import {
+  buildInitialReplayState,
   buildLiveInitialState,
-  buildReplayInitialState,
   buildReplayProofsList,
+  mergeProof,
   proofFromTx,
-  type ProofRecord,
   type RunState,
 } from '@/lib/proof-model';
-import { OverviewTab } from './tabs/OverviewTab';
-import { TryItTab } from './tabs/TryItTab';
-import { HowItWorksTab } from './tabs/HowItWorksTab';
-import { ProofsTab } from './tabs/ProofsTab';
-import { WhyItMattersTab } from './tabs/WhyItMattersTab';
+import {
+  disconnectWallet,
+  readPersistedWallet,
+  shortenAddress,
+  type ConnectedWallet,
+} from '@/lib/wallet';
+import { HomeTab } from '@/components/tabs/HomeTab';
+import { ProtectTab } from '@/components/tabs/ProtectTab';
+import { TryItTab } from '@/components/tabs/TryItTab';
+import { ProofsDrawer } from '@/components/ProofsDrawer';
+import { WalletModal } from '@/components/WalletModal';
 
-type TabId = 'overview' | 'try-it' | 'how-it-works' | 'proofs' | 'why-it-matters';
+type TabId = 'home' | 'protect' | 'demo';
 
 const TABS: Array<{ id: TabId; label: string }> = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'try-it', label: 'Try it' },
-  { id: 'how-it-works', label: 'How it works' },
-  { id: 'proofs', label: 'Proofs' },
-  { id: 'why-it-matters', label: 'Why it matters' },
+  { id: 'home', label: 'Home' },
+  { id: 'protect', label: 'Protect' },
+  { id: 'demo', label: 'Demo' },
 ];
 
-const VALID_TAB_IDS = new Set<TabId>(TABS.map((t) => t.id));
-
-function parseTabHash(hash: string): TabId {
-  const cleaned = hash.replace(/^#/, '') as TabId;
-  return VALID_TAB_IDS.has(cleaned) ? cleaned : 'overview';
+interface HealthResponse {
+  ok: boolean;
+  sponsorConfigured: boolean;
+  network?: string;
+  protocolVersion?: string;
 }
 
-function mergeProof(list: ProofRecord[], next: ProofRecord): ProofRecord[] {
-  const idx = list.findIndex((p) => p.id === next.id);
-  if (idx === -1) return [...list, next];
-  const copy = [...list];
-  copy[idx] = next;
-  return copy;
+function parseTabHash(hash: string): TabId {
+  const clean = hash.replace(/^#/, '').toLowerCase();
+  if (clean === 'protect') return 'protect';
+  if (clean === 'demo' || clean === 'try-it') return 'demo';
+  return 'home';
 }
 
 export function PullCordApp() {
   const prefersReducedMotion = useReducedMotion();
-  const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [activeTab, setActiveTab] = useState<TabId>('home');
   const [docVisible, setDocVisible] = useState(true);
+
+  const [healthChecked, setHealthChecked] = useState(false);
   const [mode, setMode] = useState<'live' | 'replay'>('replay');
   const [protocolVersion, setProtocolVersion] = useState<string>(
     TESTNET_DEPLOYMENT.protocolVersion,
   );
-  const [healthChecked, setHealthChecked] = useState(false);
 
   const [session, setSession] = useState<DemoSession | null>(null);
-  const [runState, setRunState] = useState<RunState>(() => buildReplayInitialState());
+  const [runState, setRunState] = useState<RunState>(() => buildInitialReplayState());
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [proofsOpen, setProofsOpen] = useState(false);
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
+  const [wallet, setWallet] = useState<ConnectedWallet | null>(null);
+  const [walletMenuOpen, setWalletMenuOpen] = useState(false);
+  const [addrCopied, setAddrCopied] = useState(false);
+
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const walletMenuRef = useRef<HTMLDivElement>(null);
 
   const client = useMemo(
     () =>
       new PullCordClient({
         apiBaseUrl: '',
-        rpcUrl:
-          process.env.NEXT_PUBLIC_RPC_URL ?? 'https://soroban-testnet.stellar.org',
+        rpcUrl: process.env.NEXT_PUBLIC_RPC_URL ?? 'https://soroban-testnet.stellar.org',
         networkPassphrase:
           process.env.NEXT_PUBLIC_NETWORK_PASSPHRASE ??
           'Test SDF Network ; September 2015',
@@ -84,9 +91,9 @@ export function PullCordApp() {
     if (typeof window === 'undefined') return;
     const onHash = () => setActiveTab(parseTabHash(window.location.hash));
     const rafId = window.requestAnimationFrame(() => {
-      if (window.location.hash) {
-        onHash();
-      }
+      if (window.location.hash) onHash();
+      const saved = readPersistedWallet();
+      if (saved) setWallet(saved);
     });
     window.addEventListener('hashchange', onHash);
     return () => {
@@ -94,6 +101,17 @@ export function PullCordApp() {
       window.removeEventListener('hashchange', onHash);
     };
   }, []);
+
+  useEffect(() => {
+    if (!walletMenuOpen) return;
+    const onClickOutside = (e: MouseEvent) => {
+      if (walletMenuRef.current && !walletMenuRef.current.contains(e.target as Node)) {
+        setWalletMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onClickOutside);
+    return () => document.removeEventListener('mousedown', onClickOutside);
+  }, [walletMenuOpen]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -111,16 +129,9 @@ export function PullCordApp() {
         const data = (await res.json()) as HealthResponse;
         if (!active) return;
         if (data.protocolVersion) setProtocolVersion(data.protocolVersion);
-        if (data.sponsorConfigured) {
-          setMode('live');
-        } else {
-          setMode('replay');
-          setRunState(buildReplayInitialState());
-        }
+        setMode(data.sponsorConfigured ? 'live' : 'replay');
       } catch {
-        if (!active) return;
-        setMode('replay');
-        setRunState(buildReplayInitialState());
+        if (active) setMode('replay');
       } finally {
         if (active) setHealthChecked(true);
       }
@@ -132,34 +143,35 @@ export function PullCordApp() {
 
   const selectTab = useCallback((id: TabId) => {
     setActiveTab(id);
-    if (typeof window !== 'undefined' && window.location.hash !== `#${id}`) {
+    setError(null);
+    if (typeof window !== 'undefined') {
       window.history.replaceState(null, '', `#${id}`);
     }
   }, []);
 
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const idx = TABS.findIndex((t) => t.id === activeTab);
-    if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      const next = (idx + 1) % TABS.length;
-      selectTab(TABS[next].id);
-      tabRefs.current[next]?.focus();
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      const prev = (idx - 1 + TABS.length) % TABS.length;
-      selectTab(TABS[prev].id);
-      tabRefs.current[prev]?.focus();
-    }
+    if (idx === -1) return;
+    let nextIdx = idx;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % TABS.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + TABS.length) % TABS.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = TABS.length - 1;
+    else return;
+    e.preventDefault();
+    const target = TABS[nextIdx];
+    selectTab(target.id);
+    tabRefs.current[nextIdx]?.focus();
   };
 
   const ensureLiveSession = useCallback(async (): Promise<DemoSession> => {
     if (session) return session;
-    setBusyLabel('Provisioning demo vault on Testnet…');
+    setBusyLabel('Preparing live Testnet vaults…');
     const created = await client.provisionDemoSession();
     setSession(created);
     setRunState(buildLiveInitialState(created));
     return created;
-  }, [client, session]);
+  }, [session, client]);
 
   const refreshLiveBalances = useCallback(
     async (activeSession: DemoSession) => {
@@ -220,14 +232,7 @@ export function PullCordApp() {
         ...prev,
         proofs: mergeProof(
           prev.proofs,
-          proofFromTx(
-            'oldDrain',
-            'Standard wallet drained',
-            'Classic account emptied immediately',
-            drain,
-            activeSession.explorerBaseUrl,
-            '4500',
-          ),
+          proofFromTx('oldDrain', 'Standard wallet drained', 'Classic account emptied immediately', drain, activeSession.explorerBaseUrl, '4500'),
         ),
       }));
 
@@ -237,14 +242,7 @@ export function PullCordApp() {
         ...prev,
         proofs: mergeProof(
           prev.proofs,
-          proofFromTx(
-            'directBypass',
-            'Direct bypass attempt',
-            'Custom account blocked transfer()',
-            bypass,
-            activeSession.explorerBaseUrl,
-            '4500',
-          ),
+          proofFromTx('directBypass', 'Direct bypass attempt', 'Custom account blocked transfer()', bypass, activeSession.explorerBaseUrl, '4500'),
         ),
       }));
 
@@ -257,14 +255,7 @@ export function PullCordApp() {
         executeAfter: queued.executeAfter,
         proofs: mergeProof(
           prev.proofs,
-          proofFromTx(
-            'queueTransfer',
-            'Large transfer queued',
-            `Held for ${activeSession.config.delaySecs}s in timelock lane`,
-            queued.proof,
-            activeSession.explorerBaseUrl,
-            '4500',
-          ),
+          proofFromTx('queueTransfer', 'Large transfer held', `Holding lane pending #${queued.pendingId}`, queued.proof, activeSession.explorerBaseUrl, '4500'),
         ),
       }));
       await refreshLiveBalances(activeSession);
@@ -296,87 +287,92 @@ export function PullCordApp() {
       return;
     }
 
+    if (!session || !runState.pendingId) {
+      setError('Complete step 1 before pulling the emergency cord.');
+      return;
+    }
+
     setBusy(true);
+    setBusyLabel('Signing ML-DSA-65 rescue in browser & sweeping funds…');
     try {
-      const activeSession = session ?? (await ensureLiveSession());
-      const pendingId = runState.pendingId ?? 1;
-      setBusyLabel('Signing ML-DSA-65 rescue & sweeping to Safe Haven…');
-      const rescued = await client.pullEmergencyCord(activeSession, pendingId);
-      if (!rescued.ok) {
-        throw new Error(
-          rescued.errorMessage ?? `Emergency cord failed (${rescued.errorCode ?? 'error'})`,
-        );
+      const pulled = await client.pullEmergencyCord(session, runState.pendingId);
+      if (!pulled.ok) {
+        throw new Error(pulled.errorMessage ?? pulled.errorCode ?? 'Emergency cord pull failed');
       }
+      const sweptRaw = pulled.sweptAmount ?? '0';
+      const fingerprint = computeRescueFingerprint(session.rescueKeypair.publicKey);
       setRunState((prev) => ({
         ...prev,
         step: 2,
         frozen: true,
-        sweptAmountRaw: rescued.sweptAmount ?? null,
+        sweptAmountRaw: sweptRaw,
+        rescueFingerprint: fingerprint,
         proofs: mergeProof(
           prev.proofs,
           proofFromTx(
             'pullCord',
             'Emergency cord pulled',
-            'ML-DSA-65 cancelled, froze & swept',
-            rescued,
-            activeSession.explorerBaseUrl,
-            rescued.sweptAmount ? formatTokenAmount(rescued.sweptAmount, 7) : undefined,
+            `Cancelled #${runState.pendingId}, froze key, swept to Safe Haven`,
+            pulled,
+            session.explorerBaseUrl,
+            formatTokenAmount(sweptRaw, 7),
           ),
         ),
       }));
-      await refreshLiveBalances(activeSession);
+      await refreshLiveBalances(session);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
       setBusyLabel(null);
     }
-  }, [mode, session, ensureLiveSession, runState.pendingId, client, refreshLiveBalances]);
+  }, [mode, session, runState.pendingId, client, refreshLiveBalances]);
 
   const handleStepThree = useCallback(async () => {
     setError(null);
     if (mode === 'replay') {
-      setRunState((prev) => ({ ...prev, step: 3, proofs: buildReplayProofsList() }));
+      setRunState((prev) => ({
+        ...prev,
+        step: 3,
+        proofs: buildReplayProofsList(),
+      }));
+      return;
+    }
+
+    if (!session) {
+      setError('No active demo session found.');
       return;
     }
 
     setBusy(true);
+    setBusyLabel('Testing stolen hot key after freeze ($5)…');
     try {
-      const activeSession = session ?? (await ensureLiveSession());
-      setBusyLabel('Testing stolen hot key ($5)…');
-      const retry = await client.retryStolenKeySpend(activeSession, '5');
+      const retry = await client.retryStolenKeySpend(session, '5');
       setRunState((prev) => ({
         ...prev,
         step: 3,
         proofs: mergeProof(
           prev.proofs,
-          proofFromTx(
-            'retryRevoked',
-            'Stolen key retried',
-            'Vault rejected revoked hot key',
-            retry,
-            activeSession.explorerBaseUrl,
-            '5',
-          ),
+          proofFromTx('retrySpend', 'Stolen key retry ($5)', 'Rejected because hot key is revoked', retry, session.explorerBaseUrl, '5'),
         ),
       }));
-      await refreshLiveBalances(activeSession);
+      await refreshLiveBalances(session);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
       setBusyLabel(null);
     }
-  }, [mode, session, ensureLiveSession, client, refreshLiveBalances]);
+  }, [mode, session, client, refreshLiveBalances]);
 
   const handleReset = useCallback(async () => {
     setError(null);
     if (mode === 'replay') {
-      setRunState(buildReplayInitialState());
+      setRunState(buildInitialReplayState());
       return;
     }
     setBusy(true);
-    setBusyLabel('Provisioning fresh Testnet session…');
+    setBusyLabel('Provisioning a fresh Testnet session…');
     try {
       const fresh = await client.provisionDemoSession();
       setSession(fresh);
@@ -389,7 +385,24 @@ export function PullCordApp() {
     }
   }, [mode, client]);
 
-  const proofsForTab = useMemo(() => {
+  const handleCopyAddress = async () => {
+    if (!wallet) return;
+    try {
+      await navigator.clipboard.writeText(wallet.address);
+      setAddrCopied(true);
+      window.setTimeout(() => setAddrCopied(false), 1600);
+    } catch {
+      setAddrCopied(false);
+    }
+  };
+
+  const handleDisconnect = async () => {
+    await disconnectWallet();
+    setWallet(null);
+    setWalletMenuOpen(false);
+  };
+
+  const proofsForDrawer = useMemo(() => {
     if (mode === 'replay' && runState.proofs.length <= 1) {
       return buildReplayProofsList();
     }
@@ -410,10 +423,10 @@ export function PullCordApp() {
       <div aria-hidden="true" className="grain-overlay pointer-events-none fixed inset-0 z-0" />
 
       <header className="print-hide relative z-20 shrink-0 border-b border-[#0E1B33]/10 bg-[#EEF3F8]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 sm:px-6 lg:flex-nowrap lg:py-2.5">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 sm:px-6 lg:flex-nowrap lg:py-2.5">
           <button
             type="button"
-            onClick={() => selectTab('overview')}
+            onClick={() => selectTab('home')}
             className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A]"
           >
             <span
@@ -442,7 +455,7 @@ export function PullCordApp() {
             role="tablist"
             aria-label="PullCord sections"
             onKeyDown={handleTabKeyDown}
-            className="no-scrollbar isolate order-3 flex w-full items-center gap-1 overflow-x-auto pb-0.5 sm:justify-center lg:order-2 lg:w-auto lg:pb-0"
+            className="isolate order-3 flex w-full items-center justify-center gap-1 sm:w-auto lg:order-2"
           >
             {TABS.map((tab, idx) => {
               const isSelected = activeTab === tab.id;
@@ -459,7 +472,7 @@ export function PullCordApp() {
                   id={`tab-${tab.id}`}
                   tabIndex={isSelected ? 0 : -1}
                   onClick={() => selectTab(tab.id)}
-                  className={`relative z-0 shrink-0 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A] sm:px-3.5 sm:text-[13px] ${
+                  className={`relative z-0 shrink-0 whitespace-nowrap rounded-xl px-4 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A] sm:text-sm ${
                     isSelected ? 'text-white' : 'text-[#0E1B33]/70 hover:bg-white/60 hover:text-[#0E1B33]'
                   }`}
                 >
@@ -478,19 +491,72 @@ export function PullCordApp() {
 
           <div className="order-2 flex shrink-0 items-center gap-2 lg:order-3">
             <span
-              className={`inline-flex items-center whitespace-nowrap rounded-full border-2 border-[#0E1B33] px-2.5 py-0.5 text-[11px] font-bold shadow-[0_2px_0_#0E1B33] ${
+              className={`hidden items-center whitespace-nowrap rounded-full border-2 border-[#0E1B33] px-2.5 py-0.5 text-[11px] font-bold shadow-[0_2px_0_#0E1B33] sm:inline-flex ${
                 mode === 'live' ? 'bg-[#10B5A0] text-white' : 'bg-[#FFCC66] text-[#0E1B33]'
               }`}
             >
               {!healthChecked
-                ? 'Checking network…'
+                ? 'Checking…'
                 : mode === 'live'
                   ? `Live Testnet · Protocol ${protocolVersion}`
                   : 'Verified Replay'}
             </span>
-            <span className="hidden whitespace-nowrap rounded-full border border-[#0E1B33]/35 bg-white/80 px-2.5 py-0.5 text-[11px] font-semibold text-[#0E1B33]/75 sm:inline-flex">
-              demo keys
-            </span>
+
+            <button
+              type="button"
+              onClick={() => setProofsOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-white px-2.5 py-1 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#DCE5F0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A]"
+            >
+              <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Proofs</span>
+            </button>
+
+            {wallet ? (
+              <div ref={walletMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setWalletMenuOpen((o) => !o)}
+                  aria-expanded={walletMenuOpen}
+                  className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-[#E8FAF7] px-2.5 py-1 font-mono text-[11px] font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A]"
+                >
+                  <span className="h-2 w-2 rounded-full bg-[#10B5A0]" />
+                  {shortenAddress(wallet.address)}
+                </button>
+                {walletMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-44 rounded-xl border-2 border-[#0E1B33] bg-white p-1.5 shadow-[0_5px_0_#0E1B33]">
+                    <button
+                      type="button"
+                      onClick={handleCopyAddress}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-[#0E1B33] hover:bg-[#EEF3F8]"
+                    >
+                      {addrCopied ? (
+                        <Check className="h-3.5 w-3.5 text-[#0A7C6E]" aria-hidden="true" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      {addrCopied ? 'Copied!' : 'Copy address'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDisconnect}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-[#C93829] hover:bg-[#FFF0EE]"
+                    >
+                      <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                      Disconnect
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setWalletModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-3 py-1 text-xs font-bold text-white shadow-[0_2px_0_rgba(14,27,51,0.35)] hover:bg-[#1E2F54] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A]"
+              >
+                <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Connect wallet</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -505,15 +571,28 @@ export function PullCordApp() {
             initial={tabTransition.initial}
             animate={tabTransition.animate}
             exit={tabTransition.exit}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.42, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.45, ease: [0.16, 1, 0.3, 1] }}
             className="preserve-3d flex min-h-full w-full flex-col"
           >
-            {activeTab === 'overview' && (
-              <OverviewTab isActive={docVisible && activeTab === 'overview'} onTryIt={() => selectTab('try-it')} />
+            {activeTab === 'home' && (
+              <HomeTab
+                isActive={docVisible && activeTab === 'home'}
+                onProtect={() => selectTab('protect')}
+                onWatchDemo={() => selectTab('demo')}
+              />
             )}
-            {activeTab === 'try-it' && (
+            {activeTab === 'protect' && (
+              <ProtectTab
+                isActive={docVisible && activeTab === 'protect'}
+                mode={mode}
+                wallet={wallet}
+                onOpenConnect={() => setWalletModalOpen(true)}
+                onWatchDemo={() => selectTab('demo')}
+              />
+            )}
+            {activeTab === 'demo' && (
               <TryItTab
-                isActive={docVisible && activeTab === 'try-it'}
+                isActive={docVisible && activeTab === 'demo'}
                 mode={mode}
                 runState={runState}
                 busy={busy}
@@ -526,21 +605,6 @@ export function PullCordApp() {
                 onReset={handleReset}
               />
             )}
-            {activeTab === 'how-it-works' && (
-              <HowItWorksTab isActive={docVisible && activeTab === 'how-it-works'} />
-            )}
-            {activeTab === 'proofs' && (
-              <ProofsTab
-                isActive={docVisible && activeTab === 'proofs'}
-                proofs={proofsForTab}
-                rescueFingerprint={runState.rescueFingerprint}
-                vaultContractId={runState.vaultContractId}
-                mode={mode}
-              />
-            )}
-            {activeTab === 'why-it-matters' && (
-              <WhyItMattersTab isActive={docVisible && activeTab === 'why-it-matters'} />
-            )}
           </motion.section>
         </AnimatePresence>
       </main>
@@ -548,6 +612,22 @@ export function PullCordApp() {
       <footer className="print-hide relative z-20 shrink-0 border-t border-[#0E1B33]/10 bg-[#EEF3F8]/90 px-4 py-2 text-center text-[11px] leading-snug text-[#0E1B33]/65 backdrop-blur-sm sm:px-14">
         Stellar Testnet · tUSDC is a demo token · throwaway demo keys run in your browser · fee envelope sponsored with Ed25519 under Protocol 30; rescue auth verifies native ML-DSA-65 inside Soroban.
       </footer>
+
+      <ProofsDrawer
+        open={proofsOpen}
+        onClose={() => setProofsOpen(false)}
+        proofs={proofsForDrawer}
+        rescueFingerprint={runState.rescueFingerprint}
+        vaultContractId={runState.vaultContractId}
+        mode={mode}
+      />
+
+      <WalletModal
+        open={walletModalOpen}
+        onClose={() => setWalletModalOpen(false)}
+        onConnected={(connected) => setWallet(connected)}
+        onGoToDemo={() => selectTab('demo')}
+      />
     </div>
   );
 }

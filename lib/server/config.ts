@@ -21,6 +21,20 @@ export const EXPLORER_BASE_URL =
   TESTNET_DEPLOYMENT.explorerBaseUrl ||
   'https://stellar.expert/explorer/testnet';
 
+export const MAX_SPONSORED_FEE_STROOPS = BigInt(
+  process.env.MAX_SPONSORED_FEE_STROOPS || '5000000',
+);
+
+export const FAUCET_MINT_CAP = (() => {
+  const raw = Number(process.env.FAUCET_MINT_CAP || '100');
+  return Number.isFinite(raw) && raw > 0 ? Math.min(raw, 500) : 100;
+})();
+
+export const FAUCET_RATE_LIMIT_PER_HOUR = (() => {
+  const raw = Number(process.env.FAUCET_RATE_LIMIT_PER_HOUR || '3');
+  return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 3;
+})();
+
 export function getTestUsdcContractId(): string | undefined {
   return process.env.TEST_USDC_CONTRACT_ID || TESTNET_DEPLOYMENT.testUsdcContractId;
 }

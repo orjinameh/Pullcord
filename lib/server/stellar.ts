@@ -19,6 +19,7 @@ import type { TxProof } from '@/lib/pullcord/types';
 import {
   EXPLORER_BASE_URL,
   FRIENDBOT_URL,
+  MAX_SPONSORED_FEE_STROOPS,
   NETWORK_PASSPHRASE,
   RPC_URL,
   explorerTxUrl,
@@ -188,6 +189,15 @@ export async function waitForTransaction(
 export async function submitTransaction(
   tx: Transaction | FeeBumpTransaction,
 ): Promise<TxProof> {
+  const txFee = BigInt(tx.fee);
+  if (txFee > MAX_SPONSORED_FEE_STROOPS) {
+    return {
+      ok: false,
+      status: 'REJECTED_FEE_CAP',
+      errorCode: 'FeeCapExceeded',
+      errorMessage: `Sponsored fee (${txFee.toString()} stroops) exceeds cap (${MAX_SPONSORED_FEE_STROOPS.toString()} stroops)`,
+    };
+  }
   const sent = await server.sendTransaction(tx);
   const txHash = sent.hash;
   if (sent.status === 'ERROR') {
