@@ -1,0 +1,356 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: var(--font-display), "Bricolage Grotesque", system-ui, sans-serif;
+  --font-sans: var(--font-body), "Inter", system-ui, sans-serif;
+  --font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
+
+  --color-mist: #eef3f8;
+  --color-ink: #0e1b33;
+  --color-coral: #ff5a47;
+  --color-teal: #10b5a0;
+  --color-amber: #f5a524;
+  --color-vault: #3b4b7a;
+}
+
+:root {
+  --mist: #eef3f8;
+  --ink: #0e1b33;
+  --coral-light: #ff8575;
+  --coral-mid: #ff5a47;
+  --coral-dark: #c93829;
+  --teal-light: #4cd4c2;
+  --teal-mid: #10b5a0;
+  --teal-dark: #0a7c6e;
+  --amber-light: #ffc85f;
+  --amber-mid: #f5a524;
+  --amber-dark: #b87308;
+  --vault-light: #5c70a8;
+  --vault-mid: #3b4b7a;
+  --vault-dark: #253154;
+  --slate-light: #dce5f0;
+  --slate-mid: #b6c5d8;
+  --slate-dark: #8599b3;
+}
+
+html,
+body {
+  height: 100%;
+  background-color: #eef3f8;
+  color: #0e1b33;
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: var(--font-display), "Bricolage Grotesque", system-ui, sans-serif;
+}
+
+/* Soft cool drifting gradient mesh */
+@keyframes meshDrift {
+  0%,
+  100% {
+    transform: translate3d(0%, 0%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(2.5%, -2%, 0) scale(1.04);
+  }
+}
+
+.mesh-bg {
+  background:
+    radial-gradient(60% 55% at 18% 22%, rgba(59, 75, 122, 0.1) 0%, transparent 70%),
+    radial-gradient(48% 45% at 82% 20%, rgba(16, 181, 160, 0.11) 0%, transparent 70%),
+    radial-gradient(46% 42% at 72% 82%, rgba(255, 90, 71, 0.08) 0%, transparent 70%),
+    radial-gradient(50% 50% at 24% 80%, rgba(245, 165, 36, 0.08) 0%, transparent 70%),
+    #eef3f8;
+  animation: meshDrift 18s ease-in-out infinite;
+}
+
+/* Ultra-subtle grain texture without external images */
+.grain-overlay {
+  background-image: radial-gradient(rgba(14, 27, 51, 0.045) 0.75px, transparent 0.75px);
+  background-size: 16px 16px;
+  opacity: 0.55;
+}
+
+/* 3D Scene Utilities */
+.scene-perspective {
+  perspective: 1200px;
+  perspective-origin: 50% 42%;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+}
+
+/* Toy-like ink outlines and tactile shadows */
+.ink-outline {
+  border: 2px solid #0e1b33;
+}
+
+.toy-shadow {
+  box-shadow: 0 5px 0 #0e1b33;
+}
+
+.toy-shadow-sm {
+  box-shadow: 0 3px 0 #0e1b33;
+}
+
+/* Continuous ambient idle loops (never faster than 6s for ambient) */
+@keyframes floatBob {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes floatBobSlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0);
+  }
+}
+
+@keyframes shadowBreathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.22;
+  }
+  50% {
+    transform: scale(0.92);
+    opacity: 0.14;
+  }
+}
+
+@keyframes touchSway {
+  0%,
+  100% {
+    transform: rotateX(4deg) rotateY(-4deg);
+  }
+  50% {
+    transform: rotateX(2deg) rotateY(4deg);
+  }
+}
+
+@keyframes coinSpinY {
+  0% {
+    transform: rotateY(0deg);
+  }
+  100% {
+    transform: rotateY(360deg);
+  }
+}
+
+@keyframes lightSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.65;
+  }
+  42% {
+    transform: translateX(180%) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(180%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes cordShimmer {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(-20%);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(20%);
+  }
+}
+
+@keyframes laneFlowRight {
+  0% {
+    transform: translate3d(-12px, 0, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(252px, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes sealStamp {
+  0%,
+  72%,
+  100% {
+    transform: translate3d(0, -18px, 28px) scale(1);
+  }
+  82% {
+    transform: translate3d(0, 2px, 28px) scale(1.06, 0.94);
+  }
+  90% {
+    transform: translate3d(0, 0px, 28px) scale(1);
+  }
+}
+
+@keyframes keySnapLeft {
+  0%,
+  45%,
+  100% {
+    transform: rotateZ(0deg) translate3d(0, 0, 0);
+  }
+  65%,
+  85% {
+    transform: rotateZ(-18deg) translate3d(-7px, 4px, 0);
+  }
+}
+
+@keyframes fuelDrop {
+  0% {
+    transform: translate3d(0, -14px, 0) scale(0.8);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  70% {
+    transform: translate3d(0, 12px, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 18px, 0) scale(0.7);
+    opacity: 0;
+  }
+}
+
+@keyframes coinLeak {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  80% {
+    transform: translate3d(68px, 26px, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(84px, 34px, 0);
+    opacity: 0;
+  }
+}
+
+.anim-bob {
+  animation: floatBob 6.4s ease-in-out infinite;
+}
+
+.anim-bob-slow {
+  animation: floatBobSlow 7.6s ease-in-out infinite;
+}
+
+.anim-shadow {
+  animation: shadowBreathe 6.4s ease-in-out infinite;
+}
+
+.anim-coin-spin {
+  animation: coinSpinY 6.8s linear infinite;
+}
+
+.anim-sweep {
+  animation: lightSweep 6.2s ease-in-out infinite;
+}
+
+.anim-cord-shimmer {
+  animation: cordShimmer 1.4s ease-in-out infinite;
+}
+
+.anim-touch-sway {
+  animation: touchSway 7.5s ease-in-out infinite;
+}
+
+.tab-paused *,
+.tab-paused *::before,
+.tab-paused *::after {
+  animation-play-state: paused !important;
+}
+
+/* Scrollbar styling for mobile pill row */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Respect reduced motion globally */
+@media (prefers-reduced-motion: reduce) {
+  .mesh-bg,
+  .anim-bob,
+  .anim-bob-slow,
+  .anim-shadow,
+  .anim-coin-spin,
+  .anim-sweep,
+  .anim-cord-shimmer,
+  .anim-touch-sway {
+    animation: none !important;
+  }
+  * {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Print stylesheet: ONLY show the Rescue Card */
+@media print {
+  @page {
+    margin: 18mm;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0e1b33 !important;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  #printable-rescue-card,
+  #printable-rescue-card * {
+    visibility: visible !important;
+  }
+  #printable-rescue-card {
+    position: fixed !important;
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    width: 100% !important;
+    max-width: 460px !important;
+    box-shadow: none !important;
+    border: 2px solid #0e1b33 !important;
+    background: #ffffff !important;
+    padding: 28px !important;
+    border-radius: 18px !important;
+  }
+  .print-hide {
+    display: none !important;
+  }
+}

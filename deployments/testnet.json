@@ -1,0 +1,159 @@
+{
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "explorerBaseUrl": "https://stellar.expert/explorer/testnet",
+  "protocolVersion": "30",
+  "sponsorPublicKey": "GCUKONSJPCFMAGIITMUIGOML2GP5OJO22Y3D5AQSJKZYX5F3AJ65YXPO",
+  "testUsdcContractId": "CA7YSOFAIKFQPQZ4NZBCWJCXPP5JTXFFHBMPTMG2SQJL6XHMTF6AERUD",
+  "testUsdcWasmHash": "ddd37e48be63b60df56243fed70f836df6336fa7431ea8c693fed0cdb5b4a38c",
+  "pullCordVaultWasmHash": "d4e95e43b88f8eccf8595e12bbeda1c455fd720f7335136f08730b6f5969ed4e",
+  "token": {
+    "symbol": "tUSDC",
+    "decimals": 7
+  },
+  "deployTxs": {
+    "uploadTestUsdcWasm": "4bb759e194c3f2c3154a4ec7ebdf903252b43432d3e3a8e85ccbd240b055a296",
+    "uploadPullCordVaultWasm": "a173b5a07eee9b59a831c926907ec614c8fe5823ad02980fc18012ce92b95bb8",
+    "deployTestUsdc": "5a7f6d0fcfa5b8dd26ecc89a4e7eb18685fe005dd6c70c1e1b1e212511c8d471"
+  },
+  "deployExplorerUrls": {
+    "uploadTestUsdcWasm": "https://stellar.expert/explorer/testnet/tx/4bb759e194c3f2c3154a4ec7ebdf903252b43432d3e3a8e85ccbd240b055a296",
+    "uploadPullCordVaultWasm": "https://stellar.expert/explorer/testnet/tx/a173b5a07eee9b59a831c926907ec614c8fe5823ad02980fc18012ce92b95bb8",
+    "deployTestUsdc": "https://stellar.expert/explorer/testnet/tx/5a7f6d0fcfa5b8dd26ecc89a4e7eb18685fe005dd6c70c1e1b1e212511c8d471",
+    "testUsdcContract": "https://stellar.expert/explorer/testnet/contract/CA7YSOFAIKFQPQZ4NZBCWJCXPP5JTXFFHBMPTMG2SQJL6XHMTF6AERUD"
+  },
+  "deployedAt": "2026-12-19T09:30:12.903Z",
+  "e2e": {
+    "ranAt": "2026-12-19T09:35:58.243Z",
+    "ok": true,
+    "steps": {
+      "initialFastSpend": {
+        "amount": "15",
+        "amountRaw": "150000000",
+        "ok": true,
+        "txHash": "02bf56ce2b85a42f0857d2fc11851cc15a8ba47e7464eaf99cbc0c0520b3bf86",
+        "ledger": 6329857,
+        "status": null,
+        "explorerUrl": "https://stellar.expert/explorer/testnet/tx/02bf56ce2b85a42f0857d2fc11851cc15a8ba47e7464eaf99cbc0c0520b3bf86",
+        "errorCode": null,
+        "errorMessage": null
+      },
+      "oldAccountDrain": {
+        "amount": "4500",
+        "ok": true,
+        "txHash": "ccf8c875e6dc7ac213d82828d49523e2a8bf5a6309455f452ff4578b01de7336",
+        "ledger": 6329858,
+        "status": "SUCCESS",
+        "explorerUrl": "https://stellar.expert/explorer/testnet/tx/ccf8c875e6dc7ac213d82828d49523e2a8bf5a6309455f452ff4578b01de7336",
+        "errorCode": null,
+        "errorMessage": null
+      },
+      "directBypassRejected": {
+        "amount": "4500",
+        "ok": false,
+        "txHash": null,
+        "ledger": null,
+        "status": "SIMULATION_FAILED",
+        "explorerUrl": null,
+        "errorCode": "DirectAuthForbidden",
+        "errorMessage": "PullCordVault.__check_auth rejected direct token transfer (HostError: Error(Auth, InvalidAction))"
+      },
+      "queueTransfer": {
+        "amount": "4500",
+        "pendingId": 1,
+        "executeAfter": 1797673010,
+        "ok": true,
+        "txHash": "ed3bd98a86332ef38258307485318c8c34e172abdfacab2d9261d4b2a7111db7",
+        "ledger": 6329859,
+        "status": "SUCCESS",
+        "explorerUrl": "https://stellar.expert/explorer/testnet/tx/ed3bd98a86332ef38258307485318c8c34e172abdfacab2d9261d4b2a7111db7",
+        "errorCode": null,
+        "errorMessage": null
+      },
+      "pullCord": {
+        "pendingId": 1,
+        "sweptAmountRaw": "49850000000",
+        "sweptAmount": "4985",
+        "safeHaven": "CD6BYZG7M2XBMG4KYEDBUSHFBI7QTCUU76CBY7XBGDGCLUVA2TEVMJOZ",
+        "ok": true,
+        "txHash": "3b13633cdb0e8e66dc8c1a9d379a84c83dcf0d6d44a0ae6b7b97060365765646",
+        "ledger": 6329860,
+        "status": "SUCCESS",
+        "explorerUrl": "https://stellar.expert/explorer/testnet/tx/3b13633cdb0e8e66dc8c1a9d379a84c83dcf0d6d44a0ae6b7b97060365765646",
+        "errorCode": null,
+        "errorMessage": null
+      },
+      "retryStolenKeySpendRejected": {
+        "amount": "5",
+        "expectedErrorCode": "HotKeyRevoked",
+        "ok": false,
+        "txHash": null,
+        "ledger": null,
+        "status": "SIMULATION_FAILED",
+        "explorerUrl": null,
+        "errorCode": "HotKeyRevoked",
+        "errorMessage": "HostError: Error(Contract, #2)"
+      },
+      "finalState": {
+        "frozen": true,
+        "hotNonce": 2,
+        "rescueNonce": 1,
+        "vaultBalanceRaw": "0",
+        "safeHavenBalanceRaw": "49850000000",
+        "thiefBalanceRaw": "45000000000",
+        "oldAccountBalanceRaw": "5000000000",
+        "pendingCancelled": true,
+        "pendingSettled": false
+      }
+    }
+  },
+  "demoSessionId": "1d3607a2-ffb3-4f23-986f-5573e88fddf0",
+  "pullCordVaultContractId": "CD5JDU37BGU65HOCHBWYKZ2B4OTIEEOQMZVNZCKBSIYHRCEZYITUQ4IS",
+  "safeHavenContractId": "CD6BYZG7M2XBMG4KYEDBUSHFBI7QTCUU76CBY7XBGDGCLUVA2TEVMJOZ",
+  "demoAccounts": {
+    "oldAccount": "GA6X6CWCWJGQ45DISLZ47RMXI2ZJZE2V7XBMWLSLB2EKGAAHHS7QIQT4",
+    "thiefAddress": "GAKHMIIWBNJT5AMFSKMOOTEBYBUYO3HTCV7CADZA46MZVLJ4YBJTIJF2",
+    "coffeeMerchant": "GAHA44U757ZDPKLDKZR5ODMRAOJPP74RQ4FUB2TKUIFOFMLXW66T2RRH",
+    "hotPublicKey": "GC2RXTLFWSQEXH7MYVBAIHI53HZHQXF74ITBXJLXVYA6ETDY7MMH5J7J",
+    "rescuePublicKeyFingerprint": "1b77fba639f42bf90656e010d30b979735565da1dac3e516169707076d1810ff"
+  },
+  "demoVaultConfig": {
+    "fastCap": "100",
+    "dailyCap": "250",
+    "delaySecs": 60,
+    "fastCapRaw": "1000000000",
+    "dailyCapRaw": "2500000000",
+    "initialSpendRaw": "150000000"
+  },
+  "e2eTxHashes": {
+    "createAccounts": "d3199d5727b1f544730fb2aaa5ef9814bbefe07fccaa90484a380969d9b0b0c9",
+    "deployPullCordVault": "593b42709477387735aa460e7393f5507f36e0f88d8502d4f1fbd5b30773cd55",
+    "deploySafeHavenVault": "c51fa14a08da2dc048bfa8336f84b8d38e35d2baa7ae504e8346a2fb0ee04e61",
+    "initPullCordVault": "92e9c8e6b2f3f2a832a7a469eeb16a34028c8dc221b0b8ddb262d65c55856719",
+    "initSafeHavenVault": "112cba520493d419d3004c29fe7611ca856ebca62e72ce97b00d3c13b1c3aa49",
+    "mintOldAccount": "c17761f8ecff211ca46ad0fc22af9732323dc0e80ca6a2d01d745602a7104d50",
+    "mintVault": "37fca071c8f096ea500d0c6ed37e06a2a1c4d26a1d3789656352b79e962fb200",
+    "initialFastSpend": "02bf56ce2b85a42f0857d2fc11851cc15a8ba47e7464eaf99cbc0c0520b3bf86",
+    "oldAccountDrain": "ccf8c875e6dc7ac213d82828d49523e2a8bf5a6309455f452ff4578b01de7336",
+    "queueTransfer": "ed3bd98a86332ef38258307485318c8c34e172abdfacab2d9261d4b2a7111db7",
+    "pullCord": "3b13633cdb0e8e66dc8c1a9d379a84c83dcf0d6d44a0ae6b7b97060365765646"
+  },
+  "e2eExplorerUrls": {
+    "createAccounts": "https://stellar.expert/explorer/testnet/tx/d3199d5727b1f544730fb2aaa5ef9814bbefe07fccaa90484a380969d9b0b0c9",
+    "deployPullCordVault": "https://stellar.expert/explorer/testnet/tx/593b42709477387735aa460e7393f5507f36e0f88d8502d4f1fbd5b30773cd55",
+    "deploySafeHavenVault": "https://stellar.expert/explorer/testnet/tx/c51fa14a08da2dc048bfa8336f84b8d38e35d2baa7ae504e8346a2fb0ee04e61",
+    "initPullCordVault": "https://stellar.expert/explorer/testnet/tx/92e9c8e6b2f3f2a832a7a469eeb16a34028c8dc221b0b8ddb262d65c55856719",
+    "initSafeHavenVault": "https://stellar.expert/explorer/testnet/tx/112cba520493d419d3004c29fe7611ca856ebca62e72ce97b00d3c13b1c3aa49",
+    "mintOldAccount": "https://stellar.expert/explorer/testnet/tx/c17761f8ecff211ca46ad0fc22af9732323dc0e80ca6a2d01d745602a7104d50",
+    "mintVault": "https://stellar.expert/explorer/testnet/tx/37fca071c8f096ea500d0c6ed37e06a2a1c4d26a1d3789656352b79e962fb200",
+    "initialFastSpend": "https://stellar.expert/explorer/testnet/tx/02bf56ce2b85a42f0857d2fc11851cc15a8ba47e7464eaf99cbc0c0520b3bf86",
+    "oldAccountDrain": "https://stellar.expert/explorer/testnet/tx/ccf8c875e6dc7ac213d82828d49523e2a8bf5a6309455f452ff4578b01de7336",
+    "queueTransfer": "https://stellar.expert/explorer/testnet/tx/ed3bd98a86332ef38258307485318c8c34e172abdfacab2d9261d4b2a7111db7",
+    "pullCord": "https://stellar.expert/explorer/testnet/tx/3b13633cdb0e8e66dc8c1a9d379a84c83dcf0d6d44a0ae6b7b97060365765646",
+    "pullCordVaultContract": "https://stellar.expert/explorer/testnet/contract/CD5JDU37BGU65HOCHBWYKZ2B4OTIEEOQMZVNZCKBSIYHRCEZYITUQ4IS",
+    "safeHavenContract": "https://stellar.expert/explorer/testnet/contract/CD6BYZG7M2XBMG4KYEDBUSHFBI7QTCUU76CBY7XBGDGCLUVA2TEVMJOZ",
+    "testUsdcContract": "https://stellar.expert/explorer/testnet/contract/CA7YSOFAIKFQPQZ4NZBCWJCXPP5JTXFFHBMPTMG2SQJL6XHMTF6AERUD"
+  },
+  "e2eUpdatedAt": "2026-12-19T09:35:58.243Z"
+}

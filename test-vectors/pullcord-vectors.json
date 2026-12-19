@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+  "context": "pullcord:v1",
+  "contractId": "CB3XO53XO53XO53XO53XO53XO53XO53XO53XO53XO53XO53XO53XOJMC",
+  "vectors": [
+    {
+      "name": "spend_fast_15_usdc",
+      "action": "SPEND_FAST",
+      "nonce": "7",
+      "token": "CAIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRDB3V",
+      "to": "GARCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCFRVX",
+      "amount": "150000000",
+      "digest": "564c7939c41cb6c5b33391aef2e1735d3f60a85d48f075316337b084142ded61"
+    },
+    {
+      "name": "queue_transfer_4500_usdc",
+      "action": "QUEUE_TX",
+      "nonce": "8",
+      "token": "CAIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRDB3V",
+      "to": "GAZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTHCM6",
+      "amount": "45000000000",
+      "digest": "60dcfe6150a256f4c5027af4e495b3193003477a4b469a986028b010cdc5ec4f"
+    },
+    {
+      "name": "pull_cord_cancel_1",
+      "action": "PULL_CORD",
+      "nonce": "0",
+      "token": "CAIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRDB3V",
+      "safeRecipient": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+      "cancelId": "1",
+      "digest": "39cc92296fd65aec85d31175fa5ebfc9d947131b96df37330309c1bf6a5e5e06"
+    },
+    {
+      "name": "pull_cord_no_cancel",
+      "action": "PULL_CORD",
+      "nonce": "3",
+      "token": "CAIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRDB3V",
+      "safeRecipient": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+      "cancelId": null,
+      "digest": "f87217c1b7e7eb87c2ed44fd797c7fea1804a47867c676a964d0c78498981afd"
+    },
+    {
+      "name": "rotate_hot_key_unfreeze",
+      "action": "ROTATE_KEY",
+      "nonce": "1",
+      "newHotKey": "5555555555555555555555555555555555555555555555555555555555555555",
+      "unfreeze": true,
+      "digest": "0484772afd689a75b5ac23282ea4f9d9b26f8d559f15353f93e8008101399ac2"
+    },
+    {
+      "name": "set_allowlist_true",
+      "action": "SET_ALLOW",
+      "nonce": "2",
+      "target": "GAZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTGMZTHCM6",
+      "allowed": true,
+      "digest": "8e5651675b729ffbf0101afdcad0b8b6d32d32d9413a472a611945b0ad97d63b"
+    }
+  ]
+}
