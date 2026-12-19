@@ -32,6 +32,8 @@ export const faucetIpLimiter = createRateLimiter(3_600_000, FAUCET_RATE_LIMIT_PE
 export const faucetAddressLimiter = createRateLimiter(3_600_000, FAUCET_RATE_LIMIT_PER_HOUR);
 export const vaultCreateIpLimiter = createRateLimiter(3_600_000, VAULT_CREATE_RATE_LIMIT_PER_HOUR * 2);
 export const vaultCreateAddressLimiter = createRateLimiter(3_600_000, VAULT_CREATE_RATE_LIMIT_PER_HOUR);
+export const friendbotIpLimiter = createRateLimiter(3_600_000, 10);
+export const friendbotAddressLimiter = createRateLimiter(3_600_000, 5);
 
 export function clientIpFromRequest(req: Request): string {
   const forwarded = req.headers.get('x-forwarded-for');

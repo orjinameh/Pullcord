@@ -12,6 +12,11 @@ import {
   type ConnectedWallet,
   type WalletKind,
 } from '@/lib/wallet';
+import { FriendbotFundingCard } from '@/components/protect/FriendbotFundingCard';
+import {
+  checkTestnetAccountExists,
+  type FriendbotFundingResult,
+} from '@/lib/protect-client';
 
 interface WalletModalProps {
   open: boolean;
@@ -41,10 +46,16 @@ export function WalletModal({
   const [connecting, setConnecting] = useState<WalletKind | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastAttempt, setLastAttempt] = useState<WalletKind | null>(null);
+  const [pendingWallet, setPendingWallet] = useState<ConnectedWallet | null>(null);
+  const [fundedResult, setFundedResult] = useState<
+    Extract<FriendbotFundingResult, { ok: true }> | null
+  >(null);
 
   const handleClose = useCallback(() => {
     setError(null);
     setConnecting(null);
+    setPendingWallet(null);
+    setFundedResult(null);
     onClose();
   }, [onClose]);
 
@@ -106,6 +117,12 @@ export function WalletModal({
     setConnecting(kind);
     try {
       const wallet = await connectWallet(kind);
+      const status = await checkTestnetAccountExists(wallet.address);
+      if (status === 'unfunded') {
+        setPendingWallet(wallet);
+        setFundedResult(null);
+        return;
+      }
       onConnected(wallet);
       handleClose();
     } catch (err) {
@@ -113,6 +130,12 @@ export function WalletModal({
     } finally {
       setConnecting(null);
     }
+  };
+
+  const handleFinishPending = () => {
+    if (!pendingWallet) return;
+    onConnected(pendingWallet);
+    handleClose();
   };
 
   const renderFreighterCard = () => {
@@ -285,7 +308,30 @@ export function WalletModal({
               </div>
             )}
 
-            <div className="mt-4 flex flex-col gap-3">{orderedCards}</div>
+            {pendingWallet ? (
+              <div className="mt-4 space-y-3">
+                <FriendbotFundingCard
+                  compact
+                  address={pendingWallet.address}
+                  onFunded={(res) => {
+                    if (res) setFundedResult(res);
+                  }}
+                  onSkip={fundedResult ? undefined : handleFinishPending}
+                  skipLabel="Continue anyway"
+                />
+                {fundedResult && (
+                  <button
+                    type="button"
+                    onClick={handleFinishPending}
+                    className="inline-flex w-full items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-[#10B5A0] px-4 py-2 text-xs font-bold text-white shadow-[0_3px_0_#0E1B33] hover:bg-[#0D9D8A]"
+                  >
+                    Continue with funded wallet
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="mt-4 flex flex-col gap-3">{orderedCards}</div>
+            )}
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#0E1B33]/12 pt-4 text-xs">
               <span className="text-[#0E1B33]/70">No wallet? The demo works without one.</span>

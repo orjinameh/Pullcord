@@ -78,6 +78,85 @@ export async function createUserVault(input: {
   return data as CreateVaultResponse;
 }
 
+export type TestnetAccountStatus = 'funded' | 'unfunded' | 'unknown';
+
+export type FriendbotFundingResult =
+  | {
+      ok: true;
+      alreadyFunded: boolean;
+      txHash: string | null;
+      explorerUrl: string | null;
+      message: string;
+    }
+  | {
+      ok: false;
+      txHash?: string | null;
+      explorerUrl?: string | null;
+      message: string;
+    };
+
+export function isAccountNotFoundError(err: unknown): boolean {
+  if (!err) return false;
+  const text =
+    err instanceof Error
+      ? `${err.name} ${err.message}`
+      : typeof err === 'object' && 'message' in err
+        ? String((err as { message?: unknown }).message)
+        : String(err);
+  return /account not found|not found:\s*g[a-z2-7]{55}|notfound/i.test(text);
+}
+
+export async function checkTestnetAccountExists(address: string): Promise<TestnetAccountStatus> {
+  if (!/^G[A-Z2-7]{55}$/.test(address)) return 'unknown';
+  try {
+    const server = new rpc.Server(DEFAULT_RPC_URL, {
+      allowHttp: DEFAULT_RPC_URL.startsWith('http://'),
+    });
+    await server.getAccount(address);
+    return 'funded';
+  } catch (err) {
+    if (isAccountNotFoundError(err)) return 'unfunded';
+    return 'unknown';
+  }
+}
+
+export async function fundAccountWithFriendbot(address: string): Promise<FriendbotFundingResult> {
+  try {
+    const res = await fetch('/api/faucet/friendbot', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ address }),
+    });
+    const data = (await res.json()) as Partial<{
+      ok: boolean;
+      alreadyFunded: boolean;
+      txHash: string | null;
+      explorerUrl: string | null;
+      message: string;
+    }>;
+    if (!res.ok || !data.ok) {
+      return {
+        ok: false,
+        txHash: data.txHash ?? null,
+        explorerUrl: data.explorerUrl ?? null,
+        message: data.message || `Friendbot request failed (HTTP ${res.status}).`,
+      };
+    }
+    return {
+      ok: true,
+      alreadyFunded: Boolean(data.alreadyFunded),
+      txHash: data.txHash ?? null,
+      explorerUrl: data.explorerUrl ?? null,
+      message: data.message || 'Funded with test XLM on Stellar Testnet.',
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : 'Could not reach Friendbot right now.',
+    };
+  }
+}
+
 export async function buildAndSubmitDeposit(params: {
   wallet: ConnectedWallet;
   tokenId: string;

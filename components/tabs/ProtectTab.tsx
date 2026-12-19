@@ -19,6 +19,7 @@ import {
   ProtectDashboard,
   type DashboardTxEntry,
 } from '@/components/protect/ProtectDashboard';
+import { FriendbotFundingCard } from '@/components/protect/FriendbotFundingCard';
 import {
   buildRescueKeyFile,
   downloadJsonFile,
@@ -30,7 +31,11 @@ import {
 import {
   DEFAULT_EXPLORER_URL,
   buildAndSubmitDeposit,
+  checkTestnetAccountExists,
   createUserVault,
+  isAccountNotFoundError,
+  type FriendbotFundingResult,
+  type TestnetAccountStatus,
 } from '@/lib/protect-client';
 import type { PullCordClient } from '@/lib/pullcord';
 import {
@@ -105,7 +110,11 @@ export function ProtectTab({
   const [rescueDownloaded, setRescueDownloaded] = useState(false);
   const [rescueSavedChecked, setRescueSavedChecked] = useState(false);
 
-  // Deposit + faucet state
+  // Deposit + faucet + Testnet account activation state
+  const [accountStatus, setAccountStatus] = useState<'idle' | 'checking' | TestnetAccountStatus>('idle');
+  const [friendbotDoneNotice, setFriendbotDoneNotice] = useState<
+    Extract<FriendbotFundingResult, { ok: true }> | null
+  >(null);
   const [faucetBusy, setFaucetBusy] = useState(false);
   const [faucetResult, setFaucetResult] = useState<FaucetResult | null>(null);
   const [depositAmount, setDepositAmount] = useState('100');
@@ -120,17 +129,21 @@ export function ProtectTab({
   const [vaultError, setVaultError] = useState<string | null>(null);
   const [vaultLoading, setVaultLoading] = useState(false);
 
-  // Sync saved vaults when wallet changes
+  // Sync saved vaults and check if Testnet account exists whenever wallet changes
   useEffect(() => {
+    let active = true;
     const rafId = window.requestAnimationFrame(() => {
+      setFriendbotDoneNotice(null);
       if (!wallet) {
         setSavedVaults([]);
         setActiveVault(null);
         setPendingRescue(null);
         setDashboardLiveState(null);
+        setAccountStatus('idle');
         setStep('connect');
         return;
       }
+      setAccountStatus('checking');
       const list = getSavedVaultsForWallet(wallet.address);
       setSavedVaults(list);
       if (list.length > 0) {
@@ -139,8 +152,15 @@ export function ProtectTab({
       } else {
         setStep((prev) => (prev === 'connect' ? 'create' : prev));
       }
+      void checkTestnetAccountExists(wallet.address).then((status) => {
+        if (!active) return;
+        setAccountStatus(status);
+      });
     });
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      active = false;
+      window.cancelAnimationFrame(rafId);
+    };
   }, [wallet]);
 
   const fetchWatchedVault = useCallback(
@@ -358,7 +378,12 @@ export function ProtectTab({
         ...prev,
       ]);
     } catch (err) {
-      setDepositError(err instanceof Error ? err.message : 'Could not complete deposit.');
+      if (isAccountNotFoundError(err)) {
+        setAccountStatus('unfunded');
+        setDepositError(null);
+      } else {
+        setDepositError(err instanceof Error ? err.message : 'Could not complete deposit.');
+      }
     } finally {
       setDepositBusy(false);
     }
@@ -505,6 +530,37 @@ export function ProtectTab({
                 {shortenAddress(v.vaultId, 6, 4)}
               </button>
             ))}
+          </div>
+        )}
+
+        {/* Unfunded Testnet account warning (shown before Create / Deposit) */}
+        {wallet && accountStatus === 'unfunded' && !pendingRescue && (
+          <FriendbotFundingCard
+            address={wallet.address}
+            onFunded={(res) => {
+              setAccountStatus('funded');
+              setDepositError(null);
+              if (res) setFriendbotDoneNotice(res);
+            }}
+          />
+        )}
+
+        {wallet && accountStatus === 'funded' && friendbotDoneNotice && !pendingRescue && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#0E1B33] bg-[#E8FAF7] px-4 py-2.5 text-xs shadow-[0_3px_0_#0E1B33]"
+          >
+            <span className="font-bold text-[#0A7C6E]">{friendbotDoneNotice.message}</span>
+            {friendbotDoneNotice.explorerUrl && (
+              <a
+                href={friendbotDoneNotice.explorerUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-[#3B4B7A] underline"
+              >
+                View Friendbot tx <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
           </div>
         )}
 
@@ -841,10 +897,18 @@ export function ProtectTab({
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="submit"
-                  disabled={depositBusy}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#10B5A0] px-4 py-2.5 text-xs font-bold text-white shadow-[0_3px_0_#0E1B33] hover:bg-[#0D9D8A] disabled:opacity-50"
+                  disabled={
+                    depositBusy || accountStatus === 'unfunded' || accountStatus === 'checking'
+                  }
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#10B5A0] px-4 py-2.5 text-xs font-bold text-white shadow-[0_3px_0_#0E1B33] hover:bg-[#0D9D8A] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {depositBusy ? 'Approve in wallet & waiting…' : `Deposit ${depositAmount || '0'} tUSDC`}
+                  {depositBusy
+                    ? 'Approve in wallet & waiting…'
+                    : accountStatus === 'checking'
+                      ? 'Checking wallet…'
+                      : accountStatus === 'unfunded'
+                        ? 'Fund wallet with Friendbot first'
+                        : `Deposit ${depositAmount || '0'} tUSDC`}
                 </button>
                 <button
                   type="button"
