@@ -35,6 +35,11 @@ export const FAUCET_RATE_LIMIT_PER_HOUR = (() => {
   return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 3;
 })();
 
+export const VAULT_CREATE_RATE_LIMIT_PER_HOUR = (() => {
+  const raw = Number(process.env.VAULT_CREATE_RATE_LIMIT_PER_HOUR || '5');
+  return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 5;
+})();
+
 export function getTestUsdcContractId(): string | undefined {
   return process.env.TEST_USDC_CONTRACT_ID || TESTNET_DEPLOYMENT.testUsdcContractId;
 }

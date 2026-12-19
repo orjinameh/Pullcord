@@ -1,4 +1,4 @@
-import { FAUCET_RATE_LIMIT_PER_HOUR } from './config';
+import { FAUCET_RATE_LIMIT_PER_HOUR, VAULT_CREATE_RATE_LIMIT_PER_HOUR } from './config';
 
 export interface RateLimiter {
   allow(key: string): boolean;
@@ -30,6 +30,8 @@ export const generalLimiter = createRateLimiter(60_000, 240);
 export const strictLimiter = createRateLimiter(60_000, 40);
 export const faucetIpLimiter = createRateLimiter(3_600_000, FAUCET_RATE_LIMIT_PER_HOUR * 2);
 export const faucetAddressLimiter = createRateLimiter(3_600_000, FAUCET_RATE_LIMIT_PER_HOUR);
+export const vaultCreateIpLimiter = createRateLimiter(3_600_000, VAULT_CREATE_RATE_LIMIT_PER_HOUR * 2);
+export const vaultCreateAddressLimiter = createRateLimiter(3_600_000, VAULT_CREATE_RATE_LIMIT_PER_HOUR);
 
 export function clientIpFromRequest(req: Request): string {
   const forwarded = req.headers.get('x-forwarded-for');

@@ -1,0 +1,310 @@
+'use client';
+
+import {
+  Address,
+  BASE_FEE,
+  Contract,
+  TransactionBuilder,
+  nativeToScVal,
+  rpc,
+} from '@stellar/stellar-sdk';
+import {
+  bytesToHex,
+  explorerTxUrl,
+  formatTokenAmount,
+  parseTokenAmount,
+  signHotAction,
+  signRescueAction,
+} from '@/lib/pullcord/crypto';
+import type {
+  DigestParams,
+  HotKeypair,
+  RelayArg,
+  RescueKeypair,
+  TxProof,
+} from '@/lib/pullcord/types';
+import type { PullCordClient } from '@/lib/pullcord';
+import { signWalletTransaction, type ConnectedWallet } from '@/lib/wallet';
+import type { SavedVaultMeta } from '@/lib/device-keys';
+
+export const DEFAULT_RPC_URL =
+  process.env.NEXT_PUBLIC_RPC_URL ?? 'https://soroban-testnet.stellar.org';
+export const DEFAULT_NETWORK_PASSPHRASE =
+  process.env.NEXT_PUBLIC_NETWORK_PASSPHRASE ?? 'Test SDF Network ; September 2015';
+export const DEFAULT_EXPLORER_URL = 'https://stellar.expert/explorer/testnet';
+
+export interface CreateVaultResponse {
+  ok: true;
+  sessionId: string;
+  vaultId: string;
+  tokenId: string;
+  relayToken: string;
+  rescueFingerprint: string;
+  txHashes: { deploy: string | null; init: string | null };
+  explorerUrls: { vault: string; deploy: string | null; init: string | null };
+  config: {
+    fastCap: string;
+    dailyCap: string;
+    delaySecs: number;
+    fastCapRaw: string;
+    dailyCapRaw: string;
+    allowlist: string[];
+  };
+  createdAt: string;
+}
+
+export async function createUserVault(input: {
+  ownerAddress: string;
+  hotPublicKey: string;
+  rescuePublicKey: string;
+  fastCap: string;
+  dailyCap: string;
+  delaySecs: number;
+  allowlist: string[];
+}): Promise<CreateVaultResponse> {
+  const res = await fetch('/api/vault/create', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const data = (await res.json()) as Partial<CreateVaultResponse> & {
+    ok?: boolean;
+    message?: string;
+    errorMessage?: string;
+  };
+  if (!res.ok || !data.ok || !data.vaultId || !data.relayToken) {
+    throw new Error(data.message || data.errorMessage || 'Could not create your vault right now.');
+  }
+  return data as CreateVaultResponse;
+}
+
+export async function buildAndSubmitDeposit(params: {
+  wallet: ConnectedWallet;
+  tokenId: string;
+  vaultId: string;
+  amount: string;
+}): Promise<TxProof> {
+  const raw = parseTokenAmount(params.amount, 7);
+  if (raw <= BigInt(0)) {
+    throw new Error('Enter an amount greater than 0.');
+  }
+
+  const server = new rpc.Server(DEFAULT_RPC_URL, {
+    allowHttp: DEFAULT_RPC_URL.startsWith('http://'),
+  });
+  const account = await server.getAccount(params.wallet.address);
+  const token = new Contract(params.tokenId);
+  const tx = new TransactionBuilder(account, {
+    fee: BASE_FEE,
+    networkPassphrase: DEFAULT_NETWORK_PASSPHRASE,
+  })
+    .addOperation(
+      token.call(
+        'transfer',
+        new Address(params.wallet.address).toScVal(),
+        new Address(params.vaultId).toScVal(),
+        nativeToScVal(raw, { type: 'i128' }),
+      ),
+    )
+    .setTimeout(120)
+    .build();
+
+  const prepared = await server.prepareTransaction(tx);
+  const signedXdr = await signWalletTransaction(
+    params.wallet.kind,
+    prepared.toXDR(),
+    params.wallet.address,
+  );
+  const signedTx = TransactionBuilder.fromXDR(signedXdr, DEFAULT_NETWORK_PASSPHRASE);
+  const sent = await server.sendTransaction(signedTx);
+
+  if (sent.status === 'ERROR') {
+    return {
+      ok: false,
+      txHash: sent.hash,
+      status: 'ERROR',
+      errorCode: 'DepositRejected',
+      errorMessage: 'The deposit transaction was rejected by Testnet.',
+    };
+  }
+
+  const started = Date.now();
+  while (Date.now() - started < 55_000) {
+    const result = await server.getTransaction(sent.hash);
+    if (result.status !== rpc.Api.GetTransactionStatus.NOT_FOUND) {
+      if (result.status === rpc.Api.GetTransactionStatus.SUCCESS) {
+        return {
+          ok: true,
+          txHash: sent.hash,
+          ledger: result.ledger,
+          explorerUrl: explorerTxUrl(DEFAULT_EXPLORER_URL, sent.hash),
+          status: 'SUCCESS',
+        };
+      }
+      return {
+        ok: false,
+        txHash: sent.hash,
+        ledger: result.ledger,
+        explorerUrl: explorerTxUrl(DEFAULT_EXPLORER_URL, sent.hash),
+        status: 'FAILED',
+        errorCode: 'DepositFailed',
+        errorMessage: 'The deposit transaction did not succeed on Testnet.',
+      };
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+
+  return {
+    ok: false,
+    txHash: sent.hash,
+    explorerUrl: explorerTxUrl(DEFAULT_EXPLORER_URL, sent.hash),
+    status: 'PENDING_TIMEOUT',
+    errorCode: 'DepositTimeout',
+    errorMessage: 'Deposit submitted, still waiting for confirmation on Testnet.',
+  };
+}
+
+function relayArgAddress(value: string): RelayArg {
+  return { type: 'address', value };
+}
+
+function relayArgI128(value: string | bigint): RelayArg {
+  return { type: 'i128', value: value.toString() };
+}
+
+function relayArgU64(value: number | bigint): RelayArg {
+  return { type: 'u64', value: value.toString() };
+}
+
+function relayArgBytesN(size: number, bytes: Uint8Array): RelayArg {
+  return { type: 'bytesN', size, value: bytesToHex(bytes) };
+}
+
+export async function sendFromVault(params: {
+  client: PullCordClient;
+  vault: SavedVaultMeta;
+  hotKeypair: HotKeypair;
+  to: string;
+  amount: string;
+}): Promise<TxProof & { lane: 'fast' | 'hold'; pendingId?: number; amountFormatted: string }> {
+  const raw = parseTokenAmount(params.amount, 7);
+  if (raw <= BigInt(0)) {
+    throw new Error('Enter an amount greater than 0.');
+  }
+
+  const live = await params.client.getLiveState(params.vault.vaultId, [params.vault.vaultId]);
+  if (live.status.frozen) {
+    throw new Error('This vault is frozen and cannot send transfers.');
+  }
+  const balanceRaw = BigInt(live.balances[params.vault.vaultId] ?? '0');
+  if (raw > balanceRaw) {
+    throw new Error(`Insufficient vault balance (${formatTokenAmount(balanceRaw, 7)} tUSDC available).`);
+  }
+
+  const fastCapRaw = BigInt(live.status.fastCap);
+  const dailyCapRaw = BigInt(live.status.dailyCap);
+  const nowBucket = Math.floor(live.ledgerTimestamp / 86_400);
+  const dailySpentRaw =
+    live.status.dailyBucket === nowBucket ? BigInt(live.status.dailySpent) : BigInt(0);
+  const useFastLane = raw <= fastCapRaw && dailySpentRaw + raw <= dailyCapRaw;
+
+  const fn = useFastLane ? 'spend_fast' : 'queue_transfer';
+  const digestParams: DigestParams = {
+    action: useFastLane ? 'SPEND_FAST' : 'QUEUE_TX',
+    networkPassphrase: DEFAULT_NETWORK_PASSPHRASE,
+    contractId: params.vault.vaultId,
+    token: params.vault.tokenId,
+    to: params.to,
+    amount: raw.toString(),
+    nonce: live.status.hotNonce,
+  };
+  const sig = signHotAction(digestParams, params.hotKeypair);
+
+  const res = await fetch('/api/relay/submit', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      sessionToken: params.vault.relayToken,
+      contractId: params.vault.vaultId,
+      fn,
+      args: [
+        relayArgAddress(params.vault.tokenId),
+        relayArgAddress(params.to),
+        relayArgI128(raw),
+        relayArgU64(live.status.hotNonce),
+        relayArgBytesN(64, sig),
+      ],
+    }),
+  });
+  const proof = (await res.json()) as TxProof & { message?: string };
+  if (!res.ok || !proof.ok) {
+    throw new Error(proof.message || proof.errorMessage || proof.errorCode || 'Transfer failed.');
+  }
+
+  return {
+    ...proof,
+    lane: useFastLane ? 'fast' : 'hold',
+    pendingId: !useFastLane && proof.result !== undefined ? Number(proof.result) : undefined,
+    amountFormatted: formatTokenAmount(raw, 7),
+  };
+}
+
+export async function pullVaultCord(params: {
+  client: PullCordClient;
+  vault: SavedVaultMeta;
+  rescueKeypair: RescueKeypair;
+  safeRecipient: string;
+  cancelId: number | null;
+}): Promise<TxProof & { sweptAmountRaw: string; safeRecipient: string }> {
+  if (params.safeRecipient === params.vault.vaultId) {
+    throw new Error('Safe Haven address must be different from your vault address.');
+  }
+
+  const live = await params.client.getLiveState(params.vault.vaultId, [
+    params.vault.vaultId,
+    params.safeRecipient,
+  ]);
+  const sweptBefore = live.balances[params.vault.vaultId] ?? '0';
+  const nonce = live.status.rescueNonce;
+
+  const digestParams: DigestParams = {
+    action: 'PULL_CORD',
+    networkPassphrase: DEFAULT_NETWORK_PASSPHRASE,
+    contractId: params.vault.vaultId,
+    cancelId: params.cancelId,
+    token: params.vault.tokenId,
+    safeRecipient: params.safeRecipient,
+    nonce,
+  };
+  const sig = signRescueAction(digestParams, params.rescueKeypair);
+
+  const res = await fetch('/api/relay/submit', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      sessionToken: params.vault.relayToken,
+      contractId: params.vault.vaultId,
+      fn: 'pull_cord',
+      args: [
+        {
+          type: 'option',
+          value: params.cancelId !== null ? relayArgU64(params.cancelId) : null,
+        },
+        relayArgAddress(params.vault.tokenId),
+        relayArgAddress(params.safeRecipient),
+        relayArgU64(nonce),
+        relayArgBytesN(3309, sig),
+      ],
+    }),
+  });
+  const proof = (await res.json()) as TxProof & { message?: string };
+  if (!res.ok || !proof.ok) {
+    throw new Error(proof.message || proof.errorMessage || proof.errorCode || 'Could not pull the cord.');
+  }
+
+  return {
+    ...proof,
+    sweptAmountRaw: sweptBefore,
+    safeRecipient: params.safeRecipient,
+  };
+}

@@ -82,6 +82,41 @@ export async function connectWallet(kind: WalletKind): Promise<ConnectedWallet> 
   return wallet;
 }
 
+export async function signWalletTransaction(
+  kind: WalletKind,
+  xdr: string,
+  address: string,
+): Promise<string> {
+  ensureKit();
+  if (kind === 'freighter') {
+    const available = await detectFreighter();
+    if (!available) {
+      throw new Error('Freighter extension was not detected in this browser.');
+    }
+    StellarWalletsKit.setWallet(FREIGHTER_ID);
+    const net = await StellarWalletsKit.getNetwork();
+    if (
+      net.networkPassphrase &&
+      net.networkPassphrase !== TESTNET_PASSPHRASE &&
+      net.network.toUpperCase() !== 'TESTNET'
+    ) {
+      throw new Error(
+        `Switch Freighter to Stellar Testnet (currently on ${net.network || 'another network'}).`,
+      );
+    }
+  } else {
+    StellarWalletsKit.setWallet(ALBEDO_ID);
+  }
+  const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
+    address,
+    networkPassphrase: TESTNET_PASSPHRASE,
+  });
+  if (!signedTxXdr) {
+    throw new Error('Your wallet did not return a signed transaction.');
+  }
+  return signedTxXdr;
+}
+
 export async function disconnectWallet(): Promise<void> {
   try {
     if (initialized) {

@@ -136,6 +136,24 @@ export const vaultStateQuerySchema = z.object({
   addresses: z.string().max(4000).optional(),
 });
 
+export const createVaultRequestSchema = z
+  .object({
+    ownerAddress: z.string().regex(/^G[A-Z2-7]{55}$/, 'Enter a valid Stellar wallet address'),
+    hotPublicKey: z.union([
+      z.string().regex(/^G[A-Z2-7]{55}$/, 'Invalid device public key'),
+      z.string().regex(/^[0-9a-fA-F]{64}$/, 'Invalid raw Ed25519 public key hex'),
+    ]),
+    rescuePublicKey: z
+      .string()
+      .regex(/^[0-9a-fA-F]{3904}$/, 'Rescue public key must be 1952 bytes hex'),
+    fastCap: amountSchema.optional(),
+    dailyCap: amountSchema.optional(),
+    delaySecs: z.number().int().min(10, 'Hold time must be at least 10 seconds').max(86_400 * 365).optional(),
+    allowlist: z.array(accountOrContractAddress).max(16).optional(),
+  })
+  .strict();
+
+export type CreateVaultRequest = z.infer<typeof createVaultRequestSchema>;
 export type ProvisionRequest = z.infer<typeof provisionRequestSchema>;
 export type RelaySubmitRequest = z.infer<typeof relaySubmitSchema>;
 export type ContractCallRequest = z.infer<typeof contractCallSchema>;

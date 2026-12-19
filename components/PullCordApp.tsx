@@ -586,6 +586,7 @@ export function PullCordApp() {
               <ProtectTab
                 isActive={docVisible && activeTab === 'protect'}
                 mode={mode}
+                client={client}
                 wallet={wallet}
                 onOpenConnect={() => setWalletModalOpen(true)}
                 onWatchDemo={() => selectTab('demo')}

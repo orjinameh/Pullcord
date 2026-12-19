@@ -2,6 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { getSponsorSecret } from './config';
 
 export interface SessionTokenPayload {
+  purpose?: 'demo' | 'vault';
   sessionId: string;
   vaultId: string;
   safeHavenId: string;
@@ -25,6 +26,7 @@ function isValidPayload(value: unknown): value is SessionTokenPayload {
   if (!value || typeof value !== 'object') return false;
   const p = value as Record<string, unknown>;
   return (
+    (p.purpose === undefined || p.purpose === 'demo' || p.purpose === 'vault') &&
     typeof p.sessionId === 'string' &&
     p.sessionId.length > 0 &&
     p.sessionId.length <= 128 &&
@@ -48,6 +50,23 @@ export function signSessionToken(payload: SessionTokenPayload): string {
     .update(encodedPayload)
     .digest('base64url');
   return `${encodedPayload}.${signature}`;
+}
+
+export function signVaultRelayToken(params: {
+  sessionId: string;
+  vaultId: string;
+  tokenId: string;
+  ownerAddress: string;
+}): string {
+  return signSessionToken({
+    purpose: 'vault',
+    sessionId: params.sessionId,
+    vaultId: params.vaultId,
+    safeHavenId: params.vaultId,
+    tokenId: params.tokenId,
+    oldAccountPublicKey: params.ownerAddress,
+    thiefAddress: params.ownerAddress,
+  });
 }
 
 export function verifySessionToken(token: string | undefined): SessionTokenPayload {

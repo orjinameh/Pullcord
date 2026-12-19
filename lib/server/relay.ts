@@ -71,6 +71,13 @@ export async function relayContractCall(req: ContractCallRequest): Promise<TxPro
 
   const tokenId = getTestUsdcContractId() ?? session.tokenId;
   if (req.contractId === tokenId) {
+    if (session.purpose === 'vault') {
+      throw httpError(
+        403,
+        'MethodNotAllowed',
+        'Direct token transfer bypass is only available in demo sessions',
+      );
+    }
     if (!isAllowedTokenMethod(req.fn)) {
       throw httpError(
         403,
@@ -135,6 +142,13 @@ export async function relaySignedClassic(req: SignedClassicRequest): Promise<TxP
   const session = verifySessionToken(req.sessionToken);
   if (req.sessionId && req.sessionId !== session.sessionId) {
     throw httpError(403, 'InvalidSessionToken', 'sessionId does not match sessionToken');
+  }
+  if (session.purpose === 'vault') {
+    throw httpError(
+      403,
+      'MethodNotAllowed',
+      'Signed classic envelopes are only available in demo sessions',
+    );
   }
   const { inner, innerSource } = parseSignedXdr(req.signedClassicXdr);
   if (session.oldAccountPublicKey !== innerSource) {
