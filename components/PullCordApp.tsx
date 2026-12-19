@@ -7,7 +7,7 @@ import { PullCordClient, type DemoSession } from '@/lib/pullcord';
 import { formatTokenAmount, computeRescueFingerprint } from '@/lib/pullcord/crypto';
 import { TESTNET_DEPLOYMENT } from '@/lib/deployments';
 import {
-  buildInitialReplayState,
+  buildReplayInitialState,
   buildLiveInitialState,
   buildReplayProofsList,
   mergeProof,
@@ -60,7 +60,7 @@ export function PullCordApp() {
   );
 
   const [session, setSession] = useState<DemoSession | null>(null);
-  const [runState, setRunState] = useState<RunState>(() => buildInitialReplayState());
+  const [runState, setRunState] = useState<RunState>(() => buildReplayInitialState());
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -353,7 +353,7 @@ export function PullCordApp() {
         step: 3,
         proofs: mergeProof(
           prev.proofs,
-          proofFromTx('retrySpend', 'Stolen key retry ($5)', 'Rejected because hot key is revoked', retry, session.explorerBaseUrl, '5'),
+          proofFromTx('retryRevoked', 'Stolen key retry ($5)', 'Rejected because hot key is revoked', retry, session.explorerBaseUrl, '5'),
         ),
       }));
       await refreshLiveBalances(session);
@@ -368,7 +368,7 @@ export function PullCordApp() {
   const handleReset = useCallback(async () => {
     setError(null);
     if (mode === 'replay') {
-      setRunState(buildInitialReplayState());
+      setRunState(buildReplayInitialState());
       return;
     }
     setBusy(true);

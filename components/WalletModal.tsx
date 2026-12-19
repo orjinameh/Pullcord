@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { X, AlertCircle, ExternalLink, RotateCcw, Wallet } from 'lucide-react';
 import {
@@ -19,6 +19,8 @@ interface WalletModalProps {
   onGoToDemo: () => void;
 }
 
+const emptySubscribe = () => () => {};
+
 export function WalletModal({
   open,
   onClose,
@@ -29,27 +31,31 @@ export function WalletModal({
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
-  const [isMobile, setIsMobile] = useState(false);
+  const isMobile = useSyncExternalStore(
+    emptySubscribe,
+    () => isMobileDevice(),
+    () => false,
+  );
   const [freighterAvailable, setFreighterAvailable] = useState<boolean | null>(null);
   const [connecting, setConnecting] = useState<WalletKind | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastAttempt, setLastAttempt] = useState<WalletKind | null>(null);
 
+  const handleClose = useCallback(() => {
+    setError(null);
+    setConnecting(null);
+    onClose();
+  }, [onClose]);
+
   useEffect(() => {
     if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
-    const mobile = isMobileDevice();
-    setIsMobile(mobile);
-    setError(null);
-    setConnecting(null);
 
     let active = true;
-    if (!mobile) {
+    if (!isMobile) {
       detectFreighter().then((avail) => {
         if (active) setFreighterAvailable(avail);
       });
-    } else {
-      setFreighterAvailable(false);
     }
 
     const focusTimer = window.setTimeout(() => {
@@ -62,7 +68,7 @@ export function WalletModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        handleClose();
         return;
       }
       if (e.key === 'Tab' && dialogRef.current) {
@@ -91,7 +97,7 @@ export function WalletModal({
       document.removeEventListener('keydown', onKeyDown);
       previousFocusRef.current?.focus();
     };
-  }, [open, onClose]);
+  }, [open, isMobile, handleClose]);
 
   const handleSelect = async (kind: WalletKind) => {
     setError(null);
@@ -100,7 +106,7 @@ export function WalletModal({
     try {
       const wallet = await connectWallet(kind);
       onConnected(wallet);
-      onClose();
+      handleClose();
     } catch (err) {
       setError(formatWalletError(err));
     } finally {
@@ -216,7 +222,7 @@ export function WalletModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
-            onClick={onClose}
+            onClick={handleClose}
             aria-hidden="true"
             className="absolute inset-0 bg-[#0E1B33]/45 backdrop-blur-xs"
           />
@@ -248,7 +254,7 @@ export function WalletModal({
               <button
                 type="button"
                 aria-label="Close wallet dialog"
-                onClick={onClose}
+                onClick={handleClose}
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-white text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#DCE5F0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -285,7 +291,7 @@ export function WalletModal({
               <button
                 type="button"
                 onClick={() => {
-                  onClose();
+                  handleClose();
                   onGoToDemo();
                 }}
                 className="font-bold text-[#FF5A47] underline underline-offset-2 hover:text-[#C93829] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A47]"

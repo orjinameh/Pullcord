@@ -72,9 +72,8 @@ export function ProtectTab({
 
   useEffect(() => {
     if (!watchedVaultId || !isActive) return;
-    fetchVault(watchedVaultId);
     const id = window.setInterval(() => {
-      fetchVault(watchedVaultId);
+      void fetchVault(watchedVaultId);
     }, 5000);
     return () => window.clearInterval(id);
   }, [watchedVaultId, isActive, fetchVault]);
@@ -87,6 +86,7 @@ export function ProtectTab({
       return;
     }
     setWatchedVaultId(clean);
+    void fetchVault(clean);
   };
 
   const handleGetTestUsdc = async () => {

@@ -222,6 +222,14 @@ export function proofFromTx(
   };
 }
 
+export function mergeProof(proofs: ProofRecord[], next: ProofRecord): ProofRecord[] {
+  const idx = proofs.findIndex((p) => p.id === next.id);
+  if (idx === -1) return [...proofs, next];
+  const updated = proofs.slice();
+  updated[idx] = next;
+  return updated;
+}
+
 export function shortHash(value: string, head = 6, tail = 4): string {
   if (value.length <= head + tail + 3) return value;
   return `${value.slice(0, head)}…${value.slice(-tail)}`;
