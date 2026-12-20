@@ -4,7 +4,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowUpRight,
+  Check,
   Clock,
+  Copy,
   Download,
   ExternalLink,
   KeyRound,
@@ -100,6 +102,7 @@ export function ProtectDashboard({
   } | null>(null);
 
   const [txHistory, setTxHistory] = useState<DashboardTxEntry[]>(initialTxEntries);
+  const [vaultCopied, setVaultCopied] = useState(false);
   const deviceFileInputRef = useRef<HTMLInputElement>(null);
   const rescueFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -397,9 +400,25 @@ export function ProtectDashboard({
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 font-mono text-xs font-bold text-[#3B4B7A] hover:underline"
               >
-                {shortenAddress(vault.vaultId, 8, 6)}
+                {shortenAddress(vault.vaultId, 6, 4)}
                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
               </a>
+              <button
+                type="button"
+                aria-label="Copy vault contract ID"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(vault.vaultId);
+                    setVaultCopied(true);
+                    window.setTimeout(() => setVaultCopied(false), 1600);
+                  } catch {
+                    setVaultCopied(false);
+                  }
+                }}
+                className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-lg border border-[#0E1B33]/25 bg-[#EEF3F8] text-[#0E1B33] hover:bg-white"
+              >
+                {vaultCopied ? <Check className="h-3 w-3 text-[#0A7C6E]" aria-hidden="true" /> : <Copy className="h-3 w-3" aria-hidden="true" />}
+              </button>
             </div>
             <div className="mt-0.5 text-[11px] text-[#0E1B33]/60">
               Fast lane: {vault.fastCap} tUSDC · Daily cap: {vault.dailyCap} tUSDC · Hold: {vault.delaySecs}s
@@ -410,7 +429,7 @@ export function ProtectDashboard({
             <button
               type="button"
               onClick={onGoDeposit}
-              className="inline-flex items-center gap-1 rounded-xl border-2 border-[#0E1B33] bg-[#E8FAF7] px-2.5 py-1 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-white"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border-2 border-[#0E1B33] bg-[#E8FAF7] px-3 py-1.5 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-white sm:min-h-[34px] sm:px-2.5 sm:py-1"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Deposit
@@ -420,7 +439,7 @@ export function ProtectDashboard({
               onClick={() => void fetchLive()}
               disabled={refreshing}
               aria-label="Refresh vault state"
-              className="inline-flex items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] p-1.5 text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-white disabled:opacity-50"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] p-1.5 text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-white disabled:opacity-50 sm:min-h-[34px] sm:min-w-[34px]"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
             </button>
@@ -577,7 +596,7 @@ export function ProtectDashboard({
                 onChange={(e) => setSendTo(e.target.value)}
                 placeholder="G... or C..."
                 disabled={isFrozen || sendBusy}
-                className="mt-1 w-full rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-1.5 font-mono text-xs text-[#0E1B33] placeholder:text-[#0E1B33]/40 focus:outline-none focus:ring-2 focus:ring-[#3B4B7A] disabled:opacity-50"
+                className="mt-1 min-h-[44px] w-full rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-2 font-mono text-base text-[#0E1B33] placeholder:text-[#0E1B33]/40 focus:outline-none focus:ring-2 focus:ring-[#3B4B7A] disabled:opacity-50 sm:min-h-[38px] sm:py-1.5 sm:text-sm"
               />
             </div>
             <div>
@@ -591,7 +610,7 @@ export function ProtectDashboard({
                 value={sendAmount}
                 onChange={(e) => setSendAmount(e.target.value)}
                 disabled={isFrozen || sendBusy}
-                className="mt-1 w-full rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-1.5 font-mono text-xs text-[#0E1B33] focus:outline-none focus:ring-2 focus:ring-[#3B4B7A] disabled:opacity-50"
+                className="mt-1 min-h-[44px] w-full rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-2 font-mono text-base text-[#0E1B33] focus:outline-none focus:ring-2 focus:ring-[#3B4B7A] disabled:opacity-50 sm:min-h-[38px] sm:py-1.5 sm:text-sm"
               />
               {sendPreviewLane && !isFrozen && (
                 <p className="mt-1 text-[11px] font-semibold text-[#0E1B33]/70">
@@ -605,14 +624,14 @@ export function ProtectDashboard({
               )}
             </div>
             {sendError && (
-              <p className="text-[11px] font-semibold text-[#C93829]">{sendError}</p>
+              <p className="text-[11px] font-semibold text-[#C93829] [overflow-wrap:anywhere]">{sendError}</p>
             )}
           </div>
 
           <button
             type="submit"
             disabled={isFrozen || !deviceKey || sendBusy}
-            className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-4 py-2 text-xs font-bold text-white shadow-[0_3px_0_rgba(14,27,51,0.35)] hover:bg-[#1E2F54] disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-4 py-2 text-xs font-bold text-white shadow-[0_3px_0_rgba(14,27,51,0.35)] hover:bg-[#1E2F54] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {sendBusy ? 'Signing & sending…' : isFrozen ? 'Vault frozen' : 'Sign with device key & send'}
           </button>
@@ -662,7 +681,7 @@ export function ProtectDashboard({
                       onChange={(e) => setSafeRecipient(e.target.value)}
                       placeholder="G... or C..."
                       disabled={isFrozen || cordBusy}
-                      className="mt-1 w-full rounded-xl border-2 border-[#0E1B33] bg-white px-2.5 py-1.5 font-mono text-[11px] text-[#0E1B33] focus:outline-none focus:ring-2 focus:ring-[#FF5A47] disabled:opacity-50"
+                      className="mt-1 min-h-[44px] w-full rounded-xl border-2 border-[#0E1B33] bg-white px-2.5 py-2 font-mono text-base text-[#0E1B33] focus:outline-none focus:ring-2 focus:ring-[#FF5A47] disabled:opacity-50 sm:min-h-[38px] sm:py-1.5 sm:text-xs"
                     />
                   </div>
 
@@ -676,7 +695,7 @@ export function ProtectDashboard({
                         value={selectedCancelId}
                         onChange={(e) => setSelectedCancelId(e.target.value)}
                         disabled={isFrozen || cordBusy}
-                        className="mt-1 w-full rounded-xl border-2 border-[#0E1B33] bg-white px-2.5 py-1.5 font-mono text-[11px] text-[#0E1B33]"
+                        className="mt-1 min-h-[44px] w-full rounded-xl border-2 border-[#0E1B33] bg-white px-2.5 py-2 font-mono text-base text-[#0E1B33] sm:min-h-[38px] sm:py-1.5 sm:text-xs"
                       >
                         <option value="auto">Latest pending (#{activePending[0].id})</option>
                         {activePending.map((item) => (
@@ -694,10 +713,12 @@ export function ProtectDashboard({
                       type="button"
                       disabled={isFrozen || cordBusy}
                       onClick={() => rescueFileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1 rounded-xl border-2 border-[#0E1B33] bg-white px-2.5 py-1 text-[11px] font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#EEF3F8] disabled:opacity-50"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-white px-3 py-1.5 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#EEF3F8] disabled:opacity-50 sm:min-h-[34px] sm:w-auto sm:text-[11px]"
                     >
-                      <Upload className="h-3 w-3" aria-hidden="true" />
-                      {rescueFileName ? `Loaded: ${rescueFileName.slice(0, 18)}…` : 'Load rescue key file (.json)'}
+                      <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">
+                        {rescueFileName ? `Loaded: ${rescueFileName.slice(0, 18)}…` : 'Load rescue key file (.json)'}
+                      </span>
                     </button>
                     <input
                       ref={rescueFileInputRef}
@@ -709,17 +730,31 @@ export function ProtectDashboard({
                   </div>
 
                   {rescueError && (
-                    <p className="text-[11px] font-semibold text-[#C93829]">{rescueError}</p>
+                    <p className="text-[11px] font-semibold text-[#C93829] [overflow-wrap:anywhere]">{rescueError}</p>
                   )}
 
                   <button
                     type="button"
                     disabled={!canPullCord}
                     onClick={() => void executePullCord()}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-[#FF5A47] px-3 py-2 text-xs font-bold text-white shadow-[0_3px_0_#0E1B33] hover:bg-[#E84836] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-[#FF5A47] px-3 py-2 text-xs font-bold text-white shadow-[0_3px_0_#0E1B33] hover:bg-[#E84836] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {cordBusy ? 'Rescuing vault…' : isFrozen ? 'Vault already frozen' : 'Pull the cord'}
                   </button>
+
+                  {/* Mobile draggable cord */}
+                  <div className="flex justify-center pt-2 sm:hidden">
+                    <Cord3D
+                      length={46}
+                      draggable={canPullCord}
+                      pulled={isFrozen}
+                      pending={cordBusy}
+                      disabled={!canPullCord}
+                      threshold={44}
+                      onPull={() => void executePullCord()}
+                      label="Drag down to pull emergency cord"
+                    />
+                  </div>
                 </>
               )}
             </div>

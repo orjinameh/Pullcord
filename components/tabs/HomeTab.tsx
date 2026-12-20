@@ -115,18 +115,18 @@ export function HomeTab({ isActive, onProtect, onWatchDemo }: HomeTabProps) {
 
       <div className="relative z-10 flex flex-col items-center gap-5 lg:flex-row lg:justify-between lg:gap-8">
         <div className="flex max-w-lg flex-col items-center text-center lg:items-start lg:text-left">
-          <h1 className="font-display text-balance text-4xl font-extrabold leading-[1.04] tracking-tight text-[#0E1B33] sm:text-5xl lg:text-[56px]">
+          <h1 className="font-display text-balance text-3xl font-extrabold leading-[1.05] tracking-tight text-[#0E1B33] sm:text-5xl lg:text-[56px]">
             Undo button for stolen wallets.
           </h1>
           <p className="mt-3 max-w-md text-sm leading-relaxed text-[#0E1B33]/75 sm:text-base">
             Small spends go straight through. Big transfers pause in a holding lane so a post-quantum emergency cord can stop them and sweep funds to safety.
           </p>
 
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+          <div className="mt-5 flex w-full flex-wrap items-center justify-center gap-3 sm:w-auto lg:justify-start">
             <button
               type="button"
               onClick={onProtect}
-              className="inline-flex items-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-5 py-2.5 text-sm font-bold text-white shadow-[0_4px_0_rgba(14,27,51,0.4)] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_rgba(14,27,51,0.4)] active:translate-y-0.5 active:shadow-[0_2px_0_rgba(14,27,51,0.4)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#3B4B7A]/35"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-5 py-2.5 text-sm font-bold text-white shadow-[0_4px_0_rgba(14,27,51,0.4)] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_rgba(14,27,51,0.4)] active:translate-y-0.5 active:shadow-[0_2px_0_rgba(14,27,51,0.4)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#3B4B7A]/35 sm:flex-none"
             >
               <ShieldCheck className="h-4 w-4 text-[#52D9C7]" aria-hidden="true" />
               Protect my funds
@@ -134,7 +134,7 @@ export function HomeTab({ isActive, onProtect, onWatchDemo }: HomeTabProps) {
             <button
               type="button"
               onClick={onWatchDemo}
-              className="inline-flex items-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#FF5A47] px-5 py-2.5 text-sm font-bold text-white shadow-[0_4px_0_#0E1B33] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_#0E1B33] active:translate-y-0.5 active:shadow-[0_2px_0_#0E1B33] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FF5A47]/40"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border-2 border-[#0E1B33] bg-[#FF5A47] px-5 py-2.5 text-sm font-bold text-white shadow-[0_4px_0_#0E1B33] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_#0E1B33] active:translate-y-0.5 active:shadow-[0_2px_0_#0E1B33] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FF5A47]/40 sm:flex-none"
             >
               Watch the demo
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -142,17 +142,19 @@ export function HomeTab({ isActive, onProtect, onWatchDemo }: HomeTabProps) {
           </div>
         </div>
 
-        <div className="relative flex w-full flex-1 items-center justify-center pt-6 lg:pt-0">
+        <div className="relative flex w-full flex-1 items-center justify-center pt-4 lg:pt-0">
           <IsoStage
             isActive={isActive}
             maxTilt={6}
+            designWidth={390}
+            designHeight={280}
+            maxScale={1.05}
             label="Animated isometric PullCord vault where a hooded block thief slides a stolen key toward the glass door, the coral emergency cord drops, the vault slams shut, and escaping coins snap back inside."
-            className="h-[220px] w-full sm:h-[250px] lg:h-[300px]"
           >
-            <div className="relative flex scale-[0.7] items-end justify-center sm:scale-[0.82] lg:scale-[0.95]">
+            <div className="relative flex items-end justify-center pt-10">
               <div
                 aria-hidden="true"
-                className="absolute -bottom-5 left-1/2 h-14 w-[360px] -translate-x-1/2 rounded-[26px] border-2 border-[#0E1B33] bg-[#DCE5F0]"
+                className="absolute -bottom-5 left-1/2 h-14 w-[340px] -translate-x-1/2 rounded-[26px] border-2 border-[#0E1B33] bg-[#DCE5F0]"
                 style={{
                   transform: 'translateX(-50%) rotateX(62deg)',
                   boxShadow: '0 10px 0 #8599B3',

@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Check,
   Coins,
+  Copy,
   Download,
   ExternalLink,
   KeyRound,
@@ -118,6 +119,7 @@ export function ProtectTab({
   const [pendingRescue, setPendingRescue] = useState<PendingRescueBackup | null>(null);
   const [rescueDownloaded, setRescueDownloaded] = useState(false);
   const [rescueSavedChecked, setRescueSavedChecked] = useState(false);
+  const [fpCopied, setFpCopied] = useState(false);
 
   // Deposit + faucet + Testnet account activation state
   const [accountStatus, setAccountStatus] = useState<'idle' | 'checking' | TestnetAccountStatus>('idle');
@@ -511,10 +513,10 @@ export function ProtectTab({
             : 'Vault active';
 
   return (
-    <div className="mx-auto my-auto grid w-full max-w-6xl grid-cols-1 items-start gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12 lg:gap-8">
-      <div className="space-y-4 lg:col-span-8">
+    <div className="mx-auto my-auto grid w-full max-w-6xl grid-cols-1 items-start gap-5 px-4 py-5 sm:gap-6 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:py-6">
+      <div className="min-w-0 space-y-4 lg:col-span-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#0E1B33] sm:text-4xl">
               Protect your funds
             </h1>
@@ -529,15 +531,53 @@ export function ProtectTab({
                 setCreateError(null);
                 setStep('create');
               }}
-              className="rounded-xl border-2 border-[#0E1B33] bg-white px-3 py-1 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#FFCC66]"
+              className="min-h-[44px] rounded-xl border-2 border-[#0E1B33] bg-white px-3.5 py-1.5 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#FFCC66] sm:min-h-[34px] sm:py-1"
             >
               + New vault
             </button>
           )}
         </div>
 
+        {/* Mobile/tablet reactive 3D scene above the stepper */}
+        <div className="flex w-full items-center justify-center lg:hidden">
+          <IsoStage
+            isActive={isActive}
+            maxTilt={5}
+            designWidth={240}
+            designHeight={225}
+            maxScale={0.82}
+            label="Reactive isometric PullCord vault shield showing the current setup step and lock status."
+          >
+            <div className="relative flex flex-col items-center">
+              <IsoBlock width={196} height={178} depth={30} hue={sceneHue} radius={22}>
+                <div className="flex flex-col items-center gap-2 text-center">
+                  {pendingRescue ? (
+                    <KeyRound className="h-12 w-12 text-white" aria-hidden="true" />
+                  ) : sceneFrozen ? (
+                    <Shield3D size={56} hue="teal" checked />
+                  ) : step === 'dashboard' ? (
+                    <ShieldCheck className="h-12 w-12 text-white" aria-hidden="true" />
+                  ) : step === 'deposit' ? (
+                    <Coins className="h-12 w-12 text-white" aria-hidden="true" />
+                  ) : (
+                    <Lock3D size={52} hue="amber" locked={Boolean(wallet)} />
+                  )}
+                  <span className="font-display text-sm font-extrabold text-white">
+                    {sceneTitle}
+                  </span>
+                  {activeVault && (
+                    <span className="font-mono text-[10px] text-white/80">
+                      {shortenAddress(activeVault.vaultId, 6, 4)}
+                    </span>
+                  )}
+                </div>
+              </IsoBlock>
+            </div>
+          </IsoStage>
+        </div>
+
         {/* Stepper */}
-        <nav aria-label="Vault setup steps" className="grid grid-cols-4 gap-2">
+        <nav aria-label="Vault setup steps" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {STEPS.map((s, idx) => {
             const currentIdx = STEPS.findIndex((item) => item.id === step);
             const isCurrent = s.id === step;
@@ -555,7 +595,7 @@ export function ProtectTab({
                 onClick={() => {
                   if (canClick) setStep(s.id);
                 }}
-                className={`flex items-center justify-center gap-1.5 rounded-xl border-2 border-[#0E1B33] px-2 py-1.5 text-xs font-bold transition-colors ${
+                className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border-2 border-[#0E1B33] px-2.5 py-1.5 text-xs font-bold transition-colors sm:min-h-[38px] ${
                   isCurrent
                     ? 'bg-[#0E1B33] text-white shadow-[0_2px_0_rgba(14,27,51,0.35)]'
                     : isDone
@@ -564,7 +604,7 @@ export function ProtectTab({
                 } ${canClick && !isCurrent ? 'cursor-pointer hover:bg-[#DCE5F0]' : 'cursor-default'}`}
               >
                 <span className="font-mono text-[10px]">{idx + 1}</span>
-                <span className="truncate">{s.label}</span>
+                <span>{s.label}</span>
               </button>
             );
           })}
@@ -654,14 +694,14 @@ export function ProtectTab({
                   <button
                     type="button"
                     onClick={onOpenConnect}
-                    className="inline-flex items-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-4 py-2 text-xs font-bold text-white shadow-[0_3px_0_rgba(14,27,51,0.35)] hover:bg-[#1E2F54]"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-4 py-2 text-xs font-bold text-white shadow-[0_3px_0_rgba(14,27,51,0.35)] hover:bg-[#1E2F54]"
                   >
                     Connect wallet
                   </button>
                   <button
                     type="button"
                     onClick={onWatchDemo}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FF5A47] underline underline-offset-2 hover:text-[#C93829]"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-bold text-[#FF5A47] underline underline-offset-2 hover:text-[#C93829]"
                   >
                     No wallet? Try the demo
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -697,7 +737,7 @@ export function ProtectTab({
                   inputMode="decimal"
                   value={fastCap}
                   onChange={(e) => setFastCap(e.target.value)}
-                  className="mt-1 w-full rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-1.5 font-mono text-xs text-[#0E1B33] focus:outline-none focus:ring-2 focus:ring-[#3B4B7A]"
+                  className="mt-1 min-h-[44px] w-full rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-2 font-mono text-base text-[#0E1B33] focus:outline-none focus:ring-2 focus:ring-[#3B4B7A] sm:min-h-[38px] sm:py-1.5 sm:text-sm"
                 />
               </div>
 
@@ -711,7 +751,7 @@ export function ProtectTab({
                   inputMode="decimal"
                   value={dailyCap}
                   onChange={(e) => setDailyCap(e.target.value)}
-                  className="mt-1 w-full rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-1.5 font-mono text-xs text-[#0E1B33] focus:outline-none focus:ring-2 focus:ring-[#3B4B7A]"
+                  className="mt-1 min-h-[44px] w-full rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-2 font-mono text-base text-[#0E1B33] focus:outline-none focus:ring-2 focus:ring-[#3B4B7A] sm:min-h-[38px] sm:py-1.5 sm:text-sm"
                 />
               </div>
 
@@ -726,7 +766,7 @@ export function ProtectTab({
                   step={1}
                   value={delaySecs}
                   onChange={(e) => setDelaySecs(e.target.value)}
-                  className="mt-1 w-full rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-1.5 font-mono text-xs text-[#0E1B33] focus:outline-none focus:ring-2 focus:ring-[#3B4B7A]"
+                  className="mt-1 min-h-[44px] w-full rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-2 font-mono text-base text-[#0E1B33] focus:outline-none focus:ring-2 focus:ring-[#3B4B7A] sm:min-h-[38px] sm:py-1.5 sm:text-sm"
                 />
               </div>
             </div>
@@ -741,7 +781,7 @@ export function ProtectTab({
                 value={allowlistText}
                 onChange={(e) => setAllowlistText(e.target.value)}
                 placeholder="Leave blank to allow any recipient"
-                className="mt-1 w-full rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-1.5 font-mono text-xs text-[#0E1B33] placeholder:text-[#0E1B33]/40 focus:outline-none focus:ring-2 focus:ring-[#3B4B7A]"
+                className="mt-1 min-h-[60px] w-full rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-2 font-mono text-base text-[#0E1B33] placeholder:text-[#0E1B33]/40 focus:outline-none focus:ring-2 focus:ring-[#3B4B7A] sm:py-1.5 sm:text-sm"
               />
             </div>
 
@@ -799,9 +839,29 @@ export function ProtectTab({
                 <span>ML-DSA-65</span>
               </div>
               <div className="mt-2 text-[11px] text-white/70">Vault contract</div>
-              <div className="break-all font-mono text-xs font-bold">{pendingRescue.vault.vaultId}</div>
-              <div className="mt-3 text-[11px] text-white/70">SHA-256 fingerprint</div>
-              <div className="break-all font-mono text-[11px] text-[#FFCC66]">
+              <div className="break-words font-mono text-xs font-bold [overflow-wrap:anywhere]">
+                {pendingRescue.vault.vaultId}
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <span className="text-[11px] text-white/70">SHA-256 fingerprint</span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(pendingRescue.rescue.fingerprint);
+                      setFpCopied(true);
+                      window.setTimeout(() => setFpCopied(false), 1600);
+                    } catch {
+                      setFpCopied(false);
+                    }
+                  }}
+                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-white/25"
+                >
+                  {fpCopied ? <Check className="h-3 w-3 text-[#52D9C7]" aria-hidden="true" /> : <Copy className="h-3 w-3" aria-hidden="true" />}
+                  {fpCopied ? 'Copied' : 'Copy'}
+                </button>
+              </div>
+              <div className="mt-0.5 break-words font-mono text-[11px] text-[#FFCC66] [overflow-wrap:anywhere]">
                 {pendingRescue.rescue.fingerprint}
               </div>
             </div>
@@ -887,7 +947,7 @@ export function ProtectTab({
                 type="button"
                 disabled={mode !== 'live' || sponsorLow || faucetBusy}
                 onClick={handleGetTestUsdc}
-                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-[#FFCC66] px-3 py-1.5 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#FFD980] disabled:opacity-50"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-[#FFCC66] px-3 py-2 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#FFD980] disabled:opacity-50 sm:min-h-[36px] sm:w-auto sm:py-1.5"
               >
                 <Coins className="h-3.5 w-3.5" aria-hidden="true" />
                 {faucetBusy ? faucetLabel : 'Get test tUSDC'}
@@ -939,14 +999,14 @@ export function ProtectTab({
                   inputMode="decimal"
                   value={depositAmount}
                   onChange={(e) => setDepositAmount(e.target.value)}
-                  className="mt-1 w-full rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-2 font-mono text-sm font-bold text-[#0E1B33] focus:outline-none focus:ring-2 focus:ring-[#3B4B7A]"
+                  className="mt-1 min-h-[44px] w-full rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-2 font-mono text-base font-bold text-[#0E1B33] focus:outline-none focus:ring-2 focus:ring-[#3B4B7A] sm:text-sm"
                 />
               </div>
 
               {depositError && (
                 <div className="flex items-center gap-1.5 rounded-xl border border-[#C93829]/30 bg-[#FFF0EE] px-3 py-2 text-xs font-medium text-[#C93829]">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  {depositError}
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{depositError}</span>
                 </div>
               )}
 
@@ -966,13 +1026,13 @@ export function ProtectTab({
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3">
                 <button
                   type="submit"
                   disabled={
                     depositBusy || accountStatus === 'unfunded' || accountStatus === 'checking'
                   }
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#10B5A0] px-4 py-2.5 text-xs font-bold text-white shadow-[0_3px_0_#0E1B33] hover:bg-[#0D9D8A] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#10B5A0] px-4 py-2.5 text-xs font-bold text-white shadow-[0_3px_0_#0E1B33] hover:bg-[#0D9D8A] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {depositBusy
                     ? 'Approve in wallet & waiting…'
@@ -985,7 +1045,7 @@ export function ProtectTab({
                 <button
                   type="button"
                   onClick={() => setStep('dashboard')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-white px-4 py-2.5 text-xs font-bold text-[#0E1B33] shadow-[0_3px_0_#0E1B33] hover:bg-[#EEF3F8]"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-white px-4 py-2.5 text-xs font-bold text-[#0E1B33] shadow-[0_3px_0_#0E1B33] hover:bg-[#EEF3F8]"
                 >
                   {depositTx ? 'Open dashboard' : 'Skip for now'}
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1021,12 +1081,12 @@ export function ProtectTab({
               onChange={(e) => setLookupInput(e.target.value)}
               placeholder="Paste PullCordVault contract ID (C...)"
               aria-label="PullCordVault contract ID"
-              className="flex-1 rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-1.5 font-mono text-xs text-[#0E1B33] placeholder:text-[#0E1B33]/40 focus:outline-none focus:ring-2 focus:ring-[#3B4B7A]"
+              className="min-h-[44px] flex-1 rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-2 font-mono text-base text-[#0E1B33] placeholder:text-[#0E1B33]/40 focus:outline-none focus:ring-2 focus:ring-[#3B4B7A] sm:min-h-[38px] sm:py-1.5 sm:text-sm"
             />
             <button
               type="submit"
               disabled={vaultLoading}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-[#3B4B7A] px-3.5 py-1.5 text-xs font-bold text-white shadow-[0_2px_0_#0E1B33] hover:bg-[#2E3C66] disabled:opacity-50"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-[#3B4B7A] px-3.5 py-2 text-xs font-bold text-white shadow-[0_2px_0_#0E1B33] hover:bg-[#2E3C66] disabled:opacity-50 sm:min-h-[38px] sm:py-1.5"
             >
               {vaultLoading ? <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
               Load state
@@ -1080,8 +1140,11 @@ export function ProtectTab({
         <IsoStage
           isActive={isActive}
           maxTilt={5}
+          designWidth={240}
+          designHeight={240}
+          maxScale={1.08}
           label="Reactive isometric PullCord vault shield showing the current setup step and lock status."
-          className="h-[320px] w-full"
+          className="w-full"
         >
           <div className="relative flex flex-col items-center">
             <IsoBlock width={196} height={178} depth={30} hue={sceneHue} radius={22}>

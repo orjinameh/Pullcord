@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   AlertCircle,
@@ -45,6 +45,21 @@ const STEPS = [
   { id: 3, title: 'Try the stolen key again', meta: '$5' },
 ] as const;
 
+const WIDE_QUERY = '(min-width: 768px)';
+function subscribeWide(cb: () => void) {
+  if (typeof window === 'undefined') return () => {};
+  const mq = window.matchMedia(WIDE_QUERY);
+  mq.addEventListener('change', cb);
+  return () => mq.removeEventListener('change', cb);
+}
+function getWideSnapshot() {
+  if (typeof window === 'undefined') return true;
+  return window.matchMedia(WIDE_QUERY).matches;
+}
+function getWideServerSnapshot() {
+  return true;
+}
+
 export function TryItTab({
   isActive,
   mode,
@@ -59,6 +74,7 @@ export function TryItTab({
   onStepThree,
   onReset,
 }: TryItTabProps) {
+  const isWideStage = useSyncExternalStore(subscribeWide, getWideSnapshot, getWideServerSnapshot);
   const { step, balances, frozen, delaySecs, executeAfter, initialFastSpendProof } = runState;
   const [tick, setTick] = useState<{ key: string; remaining: number }>({
     key: '',
@@ -125,7 +141,11 @@ export function TryItTab({
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div role="list" aria-label="Simulation steps" className="flex flex-1 flex-wrap items-center gap-2">
+          <div
+            role="list"
+            aria-label="Simulation steps"
+            className="no-scrollbar flex max-w-full flex-1 items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0"
+          >
             {STEPS.map((s) => {
               const isDone = step >= s.id;
               const isCurrent = step + 1 === s.id;
@@ -134,7 +154,7 @@ export function TryItTab({
                   key={s.id}
                   role="listitem"
                   aria-current={isCurrent ? 'step' : undefined}
-                  className={`flex items-center gap-2 rounded-xl border-2 px-3 py-1.5 text-xs transition-all duration-200 ${
+                  className={`flex shrink-0 items-center gap-2 rounded-xl border-2 px-3 py-1.5 text-xs transition-all duration-200 ${
                     isCurrent
                       ? 'border-[#0E1B33] bg-white font-semibold text-[#0E1B33] shadow-[0_3px_0_#0E1B33]'
                       : isDone
@@ -164,7 +184,7 @@ export function TryItTab({
             type="button"
             onClick={onReset}
             disabled={busy}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border-2 border-[#0E1B33]/25 bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#0E1B33] transition-all hover:border-[#0E1B33] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A] disabled:opacity-45"
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border-2 border-[#0E1B33]/25 bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#0E1B33] transition-all hover:border-[#0E1B33] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A] disabled:opacity-45 sm:min-h-0"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Reset
@@ -195,10 +215,13 @@ export function TryItTab({
         <IsoStage
           isActive={isActive}
           maxTilt={5}
-          label="Interactive comparison showing a standard Stellar wallet on the left losing funds when stolen, and a PullCord vault on the right catching the transfer in a holding lane until the emergency cord sweeps funds to a Safe Haven."
-          className="h-full w-full"
+          designWidth={isWideStage ? 750 : 420}
+          designHeight={isWideStage ? 270 : 425}
+          maxScale={isWideStage ? 1.04 : 1}
+          label="Interactive comparison showing a standard Stellar wallet losing funds when stolen, and a PullCord vault catching the transfer in a holding lane until the emergency cord sweeps funds to a Safe Haven."
+          className="w-full"
         >
-          <div className="flex origin-center scale-[0.68] flex-row items-end justify-center gap-6 sm:scale-[0.86] md:scale-100 md:gap-10 lg:scale-[1.04]">
+          <div className="flex flex-col items-center justify-center gap-5 md:flex-row md:items-end md:gap-9">
             <div className="relative flex flex-col items-center">
               <span className="mb-3 text-xs font-semibold tracking-tight text-[#0E1B33]/70">
                 Standard wallet
@@ -251,7 +274,7 @@ export function TryItTab({
               </div>
             </div>
 
-            <div aria-hidden="true" className="hidden h-44 w-px self-center bg-[#0E1B33]/12 sm:block" />
+            <div aria-hidden="true" className="h-px w-64 bg-[#0E1B33]/12 md:h-44 md:w-px md:self-center" />
 
             <div className="relative flex flex-col items-center">
               <div className="mb-3 flex items-center gap-2">
@@ -467,7 +490,7 @@ export function TryItTab({
               type="button"
               onClick={onStepOne}
               disabled={busy}
-              className="inline-flex items-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#FF5A47] px-6 py-2.5 text-sm font-bold text-white shadow-[0_4px_0_#0E1B33] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_#0E1B33] active:translate-y-0.5 active:shadow-[0_2px_0_#0E1B33] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FF5A47]/40 disabled:opacity-60"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#FF5A47] px-5 py-2.5 text-center text-sm font-bold text-white shadow-[0_4px_0_#0E1B33] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_#0E1B33] active:translate-y-0.5 active:shadow-[0_2px_0_#0E1B33] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FF5A47]/40 disabled:opacity-60 sm:w-auto sm:px-6"
             >
               {busy ? busyLabel ?? 'Working on Testnet…' : '1. Hand the thief the key ($4,500)'}
             </button>
@@ -477,7 +500,7 @@ export function TryItTab({
               type="button"
               onClick={onStepTwo}
               disabled={busy}
-              className="inline-flex items-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#FF5A47] px-6 py-2.5 text-sm font-bold text-white shadow-[0_4px_0_#0E1B33] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_#0E1B33] active:translate-y-0.5 active:shadow-[0_2px_0_#0E1B33] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FF5A47]/40 disabled:opacity-60"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#FF5A47] px-5 py-2.5 text-center text-sm font-bold text-white shadow-[0_4px_0_#0E1B33] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_#0E1B33] active:translate-y-0.5 active:shadow-[0_2px_0_#0E1B33] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FF5A47]/40 disabled:opacity-60 sm:w-auto sm:px-6"
             >
               {busy ? busyLabel ?? 'Signing ML-DSA-65…' : 'Pull the cord'}
             </button>
@@ -487,19 +510,19 @@ export function TryItTab({
               type="button"
               onClick={onStepThree}
               disabled={busy}
-              className="inline-flex items-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#3B4B7A] px-6 py-2.5 text-sm font-bold text-white shadow-[0_4px_0_#0E1B33] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_#0E1B33] active:translate-y-0.5 active:shadow-[0_2px_0_#0E1B33] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#3B4B7A]/40 disabled:opacity-60"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#3B4B7A] px-5 py-2.5 text-center text-sm font-bold text-white shadow-[0_4px_0_#0E1B33] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_#0E1B33] active:translate-y-0.5 active:shadow-[0_2px_0_#0E1B33] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#3B4B7A]/40 disabled:opacity-60 sm:w-auto sm:px-6"
             >
               {busy ? busyLabel ?? 'Testing stolen key…' : '3. Try the stolen key again ($5)'}
             </button>
           )}
           {step >= 3 && (
-            <div className="inline-flex items-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#10B5A0] px-5 py-2 text-sm font-bold text-white shadow-[0_3px_0_#0E1B33]">
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              All funds rescued — stolen key permanently rejected
+            <div className="inline-flex w-full flex-wrap items-center justify-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#10B5A0] px-4 py-2.5 text-center text-xs font-bold text-white shadow-[0_3px_0_#0E1B33] sm:w-auto sm:px-5 sm:text-sm">
+              <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>All funds rescued — stolen key permanently rejected</span>
               <button
                 type="button"
                 onClick={onReset}
-                className="ml-2 rounded-lg bg-white/20 px-2.5 py-0.5 text-xs underline hover:bg-white/30"
+                className="min-h-[36px] rounded-lg bg-white/20 px-3 py-1 text-xs underline hover:bg-white/30 sm:ml-2 sm:min-h-0"
               >
                 Run again
               </button>
@@ -507,28 +530,28 @@ export function TryItTab({
           )}
         </div>
 
-        <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-          <div className="flex flex-col items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-white px-3 py-2 shadow-[0_3px_0_#0E1B33]">
-            <span className="text-[11px] font-medium text-[#0E1B33]/60">Old account</span>
-            <span className="text-base font-bold text-[#0E1B33] sm:text-xl">
+        <div className="grid grid-cols-3 gap-2 sm:gap-4">
+          <div className="flex min-w-0 flex-col items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-white px-2 py-2 shadow-[0_3px_0_#0E1B33] sm:px-3">
+            <span className="truncate text-[10px] font-medium text-[#0E1B33]/60 sm:text-[11px]">Old account</span>
+            <span className="text-sm font-bold tabular-nums text-[#0E1B33] sm:text-xl">
               <CountUpNumber value={oldNum} prefix="$" />
             </span>
           </div>
-          <div className="flex flex-col items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-[#E8FAF7] px-3 py-2 shadow-[0_3px_0_#0E1B33]">
-            <span className="flex items-center gap-1 text-[11px] font-medium text-[#0A5E53]">
-              <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+          <div className="flex min-w-0 flex-col items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-[#E8FAF7] px-2 py-2 shadow-[0_3px_0_#0E1B33] sm:px-3">
+            <span className="flex items-center gap-1 truncate text-[10px] font-medium text-[#0A5E53] sm:text-[11px]">
+              <ShieldCheck className="hidden h-3 w-3 shrink-0 sm:inline" aria-hidden="true" />
               Safe Haven
             </span>
-            <span className="text-base font-bold text-[#0A5E53] sm:text-xl">
+            <span className="text-sm font-bold tabular-nums text-[#0A5E53] sm:text-xl">
               <CountUpNumber value={safeNum} prefix="$" />
             </span>
           </div>
-          <div className="flex flex-col items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-[#FFF0EE] px-3 py-2 shadow-[0_3px_0_#0E1B33]">
-            <span className="flex items-center gap-1 text-[11px] font-medium text-[#A92A1D]">
-              <XCircle className="h-3 w-3" aria-hidden="true" />
+          <div className="flex min-w-0 flex-col items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-[#FFF0EE] px-2 py-2 shadow-[0_3px_0_#0E1B33] sm:px-3">
+            <span className="flex items-center gap-1 truncate text-[10px] font-medium text-[#A92A1D] sm:text-[11px]">
+              <XCircle className="hidden h-3 w-3 shrink-0 sm:inline" aria-hidden="true" />
               Thief got
             </span>
-            <span className="text-base font-bold text-[#A92A1D] sm:text-xl">
+            <span className="text-sm font-bold tabular-nums text-[#A92A1D] sm:text-xl">
               <CountUpNumber value={thiefNum} prefix="$" />
             </span>
           </div>

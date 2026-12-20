@@ -591,16 +591,16 @@ export function PullCordApp() {
       };
 
   return (
-    <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[#EEF3F8] text-[#0E1B33]">
+    <div className="relative flex min-h-[100dvh] h-[100dvh] w-full flex-col overflow-hidden bg-[#EEF3F8] text-[#0E1B33]">
       <div aria-hidden="true" className="mesh-bg pointer-events-none fixed inset-0 z-0" />
       <div aria-hidden="true" className="grain-overlay pointer-events-none fixed inset-0 z-0" />
 
-      <header className="print-hide relative z-20 shrink-0 border-b border-[#0E1B33]/10 bg-[#EEF3F8]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 sm:px-6 lg:flex-nowrap lg:py-2.5">
+      <header className="print-hide relative z-20 shrink-0 border-b border-[#0E1B33]/10 bg-[#EEF3F8]/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-2 gap-y-2 py-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:gap-x-3 sm:px-6 lg:flex-nowrap lg:py-2.5">
           <button
             type="button"
             onClick={() => selectTab('home')}
-            className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A]"
+            className="flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A] sm:min-h-0"
           >
             <span
               aria-hidden="true"
@@ -619,50 +619,65 @@ export function PullCordApp() {
                 />
               </svg>
             </span>
-            <span className="font-display text-lg font-extrabold tracking-tight text-[#0E1B33]">
+            <span className="font-display text-base font-extrabold tracking-tight text-[#0E1B33] sm:text-lg">
               PullCord
             </span>
           </button>
 
-          <div
-            role="tablist"
-            aria-label="PullCord sections"
-            onKeyDown={handleTabKeyDown}
-            className="isolate order-3 flex w-full items-center justify-center gap-1 sm:w-auto lg:order-2"
-          >
-            {TABS.map((tab, idx) => {
-              const isSelected = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  ref={(el) => {
-                    tabRefs.current[idx] = el;
-                  }}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  aria-controls={`panel-${tab.id}`}
-                  id={`tab-${tab.id}`}
-                  tabIndex={isSelected ? 0 : -1}
-                  onClick={() => selectTab(tab.id)}
-                  className={`relative z-0 shrink-0 whitespace-nowrap rounded-xl px-4 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A] sm:text-sm ${
-                    isSelected ? 'text-white' : 'text-[#0E1B33]/70 hover:bg-white/60 hover:text-[#0E1B33]'
-                  }`}
-                >
-                  {isSelected && (
-                    <motion.span
-                      layoutId="active-tab-pill"
-                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                      className="absolute inset-0 -z-10 rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] shadow-[0_3px_0_rgba(14,27,51,0.35)]"
-                    />
-                  )}
-                  {tab.label}
-                </button>
-              );
-            })}
+          {/* Row 2 on phones/tablet portrait: 3 tabs + compact status pill on mobile */}
+          <div className="order-3 flex w-full items-center justify-between gap-2 lg:order-2 lg:w-auto lg:justify-center">
+            <div
+              role="tablist"
+              aria-label="PullCord sections"
+              onKeyDown={handleTabKeyDown}
+              className="isolate flex items-center gap-1"
+            >
+              {TABS.map((tab, idx) => {
+                const isSelected = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    ref={(el) => {
+                      tabRefs.current[idx] = el;
+                    }}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    aria-controls={`panel-${tab.id}`}
+                    id={`tab-${tab.id}`}
+                    tabIndex={isSelected ? 0 : -1}
+                    onClick={() => selectTab(tab.id)}
+                    className={`relative z-0 inline-flex min-h-[40px] shrink-0 items-center justify-center whitespace-nowrap rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A] sm:min-h-[36px] sm:px-4 sm:text-sm ${
+                      isSelected ? 'text-white' : 'text-[#0E1B33]/70 hover:bg-white/60 hover:text-[#0E1B33]'
+                    }`}
+                  >
+                    {isSelected && (
+                      <motion.span
+                        layoutId="active-tab-pill"
+                        transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                        className="absolute inset-0 -z-10 rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] shadow-[0_3px_0_rgba(14,27,51,0.35)]"
+                      />
+                    )}
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <span
+              className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border-2 border-[#0E1B33] px-2 py-0.5 text-[10px] font-bold shadow-[0_2px_0_#0E1B33] sm:hidden ${
+                mode === 'live' ? 'bg-[#10B5A0] text-white' : 'bg-[#FFCC66] text-[#0E1B33]'
+              }`}
+            >
+              {!healthChecked
+                ? 'Checking…'
+                : mode === 'live'
+                  ? `Live · P${protocolVersion}`
+                  : 'Replay'}
+            </span>
           </div>
 
-          <div className="order-2 flex shrink-0 items-center gap-2 lg:order-3">
+          <div className="order-2 flex shrink-0 items-center gap-1.5 sm:gap-2 lg:order-3">
             <span
               className={`hidden items-center whitespace-nowrap rounded-full border-2 border-[#0E1B33] px-2.5 py-0.5 text-[11px] font-bold shadow-[0_2px_0_#0E1B33] sm:inline-flex ${
                 mode === 'live' ? 'bg-[#10B5A0] text-white' : 'bg-[#FFCC66] text-[#0E1B33]'
@@ -678,9 +693,9 @@ export function PullCordApp() {
             <button
               type="button"
               onClick={handleOpenProofs}
-              className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-white px-2.5 py-1 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#DCE5F0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A]"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-white px-2.5 py-1 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#DCE5F0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A] sm:min-h-[34px]"
             >
-              <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <FileCheck2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Proofs</span>
               {unreadReceipts > 0 && (
                 <span
@@ -698,17 +713,17 @@ export function PullCordApp() {
                   type="button"
                   onClick={() => setWalletMenuOpen((o) => !o)}
                   aria-expanded={walletMenuOpen}
-                  className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-[#E8FAF7] px-2.5 py-1 font-mono text-[11px] font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A]"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-[#E8FAF7] px-2 py-1 font-mono text-[11px] font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A] sm:min-h-[34px] sm:px-2.5"
                 >
-                  <span className="h-2 w-2 rounded-full bg-[#10B5A0]" />
-                  {shortenAddress(wallet.address)}
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#10B5A0]" />
+                  <span>{shortenAddress(wallet.address, 4, 3)}</span>
                 </button>
                 {walletMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-44 rounded-xl border-2 border-[#0E1B33] bg-white p-1.5 shadow-[0_5px_0_#0E1B33]">
+                  <div className="absolute right-0 mt-2 w-44 max-w-[calc(100vw-1.5rem)] rounded-xl border-2 border-[#0E1B33] bg-white p-1.5 shadow-[0_5px_0_#0E1B33]">
                     <button
                       type="button"
                       onClick={handleCopyAddress}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-[#0E1B33] hover:bg-[#EEF3F8]"
+                      className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-[#0E1B33] hover:bg-[#EEF3F8] sm:min-h-0"
                     >
                       {addrCopied ? (
                         <Check className="h-3.5 w-3.5 text-[#0A7C6E]" aria-hidden="true" />
@@ -720,7 +735,7 @@ export function PullCordApp() {
                     <button
                       type="button"
                       onClick={handleDisconnect}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-[#C93829] hover:bg-[#FFF0EE]"
+                      className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-[#C93829] hover:bg-[#FFF0EE] sm:min-h-0"
                     >
                       <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                       Disconnect
@@ -732,10 +747,11 @@ export function PullCordApp() {
               <button
                 type="button"
                 onClick={() => setWalletModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-3 py-1 text-xs font-bold text-white shadow-[0_2px_0_rgba(14,27,51,0.35)] hover:bg-[#1E2F54] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A]"
+                className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-2.5 py-1 text-xs font-bold text-white shadow-[0_2px_0_rgba(14,27,51,0.35)] hover:bg-[#1E2F54] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A] sm:min-h-[34px] sm:px-3"
               >
-                <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Connect wallet</span>
+                <Wallet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="sm:hidden">Connect</span>
+                <span className="hidden sm:inline">Connect wallet</span>
               </button>
             )}
           </div>
@@ -795,7 +811,7 @@ export function PullCordApp() {
         </AnimatePresence>
       </main>
 
-      <footer className="print-hide relative z-20 shrink-0 border-t border-[#0E1B33]/10 bg-[#EEF3F8]/90 px-4 py-2 text-center text-[11px] leading-snug text-[#0E1B33]/65 backdrop-blur-sm sm:px-14">
+      <footer className="print-hide relative z-20 shrink-0 border-t border-[#0E1B33]/10 bg-[#EEF3F8]/90 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] text-center text-[11px] leading-snug text-[#0E1B33]/65 backdrop-blur-sm sm:px-14">
         Stellar Testnet · tUSDC is a demo token · throwaway demo keys run in your browser · fee envelope sponsored with Ed25519 under Protocol 30; rescue auth verifies native ML-DSA-65 inside Soroban.
       </footer>
 
@@ -808,13 +824,13 @@ export function PullCordApp() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.96 }}
             transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
-            className="print-hide fixed bottom-12 right-4 z-40 flex items-center gap-3 rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-3.5 py-2.5 text-xs font-semibold text-white shadow-[0_4px_0_rgba(14,27,51,0.35)] sm:right-6"
+            className="print-hide fixed bottom-[max(3.5rem,calc(env(safe-area-inset-bottom)+3rem))] right-[max(1rem,env(safe-area-inset-right))] z-40 flex items-center gap-3 rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-3.5 py-2.5 text-xs font-semibold text-white shadow-[0_4px_0_rgba(14,27,51,0.35)] sm:right-6"
           >
             <span>Receipt added</span>
             <button
               type="button"
               onClick={handleOpenProofs}
-              className="rounded-lg bg-[#10B5A0] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#0E9C8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="min-h-[36px] rounded-lg bg-[#10B5A0] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#0E9C8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:min-h-0"
             >
               View proofs
             </button>

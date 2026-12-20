@@ -128,7 +128,7 @@ export function Cord3D({
           touchAction: canDrag ? 'none' : 'auto',
           cursor: canDrag ? (dragging ? 'grabbing' : 'grab') : 'default',
         }}
-        className={`group relative -mt-1.5 flex flex-col items-center rounded-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FF5A47]/45 ${
+        className={`group relative -mt-1.5 flex min-h-[44px] min-w-[44px] select-none flex-col items-center rounded-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FF5A47]/45 ${
           canDrag ? 'active:scale-95' : ''
         }`}
       >

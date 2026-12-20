@@ -151,12 +151,12 @@ export function WalletModal({
             : 'bg-white shadow-[0_4px_0_#0E1B33] hover:-translate-y-0.5 hover:rotate-[0.6deg]'
         }`}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-[#3B4B7A] text-white shadow-[0_2px_0_#0E1B33]">
               <Wallet className="h-5 w-5" aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="font-display text-base font-extrabold text-[#0E1B33]">
                 Freighter
               </div>
@@ -175,7 +175,7 @@ export function WalletModal({
               href="https://www.freighter.app/"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-[#0E1B33] bg-[#FFCC66] px-3 py-1.5 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#FFD885] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A]"
+              className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1 rounded-xl border-2 border-[#0E1B33] bg-[#FFCC66] px-3 py-2 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#FFD885] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A] sm:min-h-[36px] sm:w-auto sm:py-1.5"
             >
               Install Freighter
               <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -185,7 +185,7 @@ export function WalletModal({
               type="button"
               disabled={disabled}
               onClick={() => handleSelect('freighter')}
-              className="shrink-0 rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-3.5 py-1.5 text-xs font-bold text-white shadow-[0_2px_0_rgba(14,27,51,0.35)] hover:bg-[#1E2F54] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A]"
+              className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-3.5 py-2 text-xs font-bold text-white shadow-[0_2px_0_rgba(14,27,51,0.35)] hover:bg-[#1E2F54] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A] sm:min-h-[36px] sm:w-auto sm:py-1.5"
             >
               {connecting === 'freighter' ? 'Connecting…' : 'Connect'}
             </button>
@@ -202,12 +202,12 @@ export function WalletModal({
         key="albedo"
         className="rounded-2xl border-2 border-[#0E1B33] bg-white p-4 shadow-[0_4px_0_#0E1B33] transition-transform duration-200 hover:-translate-y-0.5 hover:-rotate-[0.6deg]"
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-[#10B5A0] text-white shadow-[0_2px_0_#0E1B33]">
               <Wallet className="h-5 w-5" aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="font-display text-base font-extrabold text-[#0E1B33]">
                 Albedo
               </div>
@@ -221,7 +221,7 @@ export function WalletModal({
             type="button"
             disabled={disabled}
             onClick={() => handleSelect('albedo')}
-            className="shrink-0 rounded-xl border-2 border-[#0E1B33] bg-[#10B5A0] px-3.5 py-1.5 text-xs font-bold text-white shadow-[0_2px_0_#0E1B33] hover:bg-[#0D9D8A] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A]"
+            className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-[#10B5A0] px-3.5 py-2 text-xs font-bold text-white shadow-[0_2px_0_#0E1B33] hover:bg-[#0D9D8A] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A] sm:min-h-[36px] sm:w-auto sm:py-1.5"
           >
             {connecting === 'albedo' ? 'Opening…' : 'Connect'}
           </button>
@@ -240,7 +240,7 @@ export function WalletModal({
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -257,12 +257,13 @@ export function WalletModal({
             aria-modal="true"
             aria-labelledby="wallet-modal-title"
             aria-describedby="wallet-modal-desc"
-            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.96, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 10 }}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 w-full max-w-md rounded-3xl border-2 border-[#0E1B33] bg-[#EEF3F8] p-5 shadow-[0_10px_0_#0E1B33] sm:p-6"
+            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 36 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.24, ease: [0.16, 1, 0.3, 1] }}
+            className="relative z-10 max-h-[92dvh] w-full overflow-y-auto overflow-x-hidden rounded-t-3xl rounded-b-none border-2 border-b-0 border-[#0E1B33] bg-[#EEF3F8] p-5 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+1rem))] shadow-[0_10px_0_#0E1B33] sm:max-w-md sm:rounded-3xl sm:border-b-2 sm:p-6 sm:pb-6"
           >
+            <div aria-hidden="true" className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-[#0E1B33]/20 sm:hidden" />
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2
@@ -279,7 +280,7 @@ export function WalletModal({
                 type="button"
                 aria-label="Close wallet dialog"
                 onClick={handleClose}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-white text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#DCE5F0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A]"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-white text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#DCE5F0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A] sm:h-9 sm:w-9"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>

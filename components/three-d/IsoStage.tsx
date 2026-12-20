@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useReducedMotionSafe } from '@/lib/use-reduced-motion-safe';
 
 const TOUCH_QUERY = '(hover: none), (pointer: coarse)';
@@ -29,6 +29,12 @@ interface IsoStageProps {
   baseRotateX?: number;
   baseRotateY?: number;
   isActive?: boolean;
+  /** Natural pixel width of the inner 3D scene; scales down automatically to fit narrower containers. */
+  designWidth?: number;
+  /** Natural pixel height of the inner 3D scene; scales container height proportionally. */
+  designHeight?: number;
+  /** Upper bound for automatic scaling (defaults to 1). */
+  maxScale?: number;
 }
 
 export function IsoStage({
@@ -39,15 +45,41 @@ export function IsoStage({
   baseRotateX = 0,
   baseRotateY = 0,
   isActive = true,
+  designWidth,
+  designHeight,
+  maxScale = 1,
 }: IsoStageProps) {
   const prefersReducedMotion = useReducedMotionSafe();
   const containerRef = useRef<HTMLDivElement>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const [autoScale, setAutoScale] = useState<number>(1);
   const isTouch = useSyncExternalStore(
     subscribeTouch,
     getTouchSnapshot,
     getTouchServerSnapshot,
   );
+
+  useEffect(() => {
+    if (!designWidth || !containerRef.current) return;
+    const el = containerRef.current;
+
+    const updateScale = () => {
+      const width = el.clientWidth;
+      if (width <= 0) return;
+      const available = Math.max(120, width - 8);
+      const next = Math.min(maxScale, available / designWidth);
+      setAutoScale(Number(next.toFixed(3)));
+    };
+
+    updateScale();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateScale);
+      return () => window.removeEventListener('resize', updateScale);
+    }
+    const ro = new ResizeObserver(updateScale);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [designWidth, maxScale]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (prefersReducedMotion || isTouch || !containerRef.current) return;
@@ -66,6 +98,7 @@ export function IsoStage({
 
   const rotateX = baseRotateX + (prefersReducedMotion ? 0 : tilt.x);
   const rotateY = baseRotateY + (prefersReducedMotion ? 0 : tilt.y);
+  const scaledHeight = designHeight ? Math.max(120, Math.round(designHeight * autoScale)) : undefined;
 
   return (
     <div
@@ -74,21 +107,37 @@ export function IsoStage({
       aria-label={label}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className={`scene-perspective relative flex items-center justify-center select-none ${
+      style={scaledHeight ? { height: `${scaledHeight}px` } : undefined}
+      className={`scene-perspective relative flex w-full max-w-full items-center justify-center overflow-visible select-none ${
         !isActive ? 'tab-paused' : ''
       } ${className}`}
     >
       <div
-        className={`preserve-3d transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          isTouch && !prefersReducedMotion ? 'anim-touch-sway' : ''
-        }`}
-        style={{
-          transform: isTouch
-            ? undefined
-            : `rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg)`,
-        }}
+        className="flex items-center justify-center"
+        style={
+          designWidth
+            ? {
+                width: `${designWidth}px`,
+                height: designHeight ? `${designHeight}px` : undefined,
+                transform: `scale(${autoScale})`,
+                transformOrigin: 'center center',
+                flexShrink: 0,
+              }
+            : undefined
+        }
       >
-        {children}
+        <div
+          className={`preserve-3d transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            isTouch && !prefersReducedMotion ? 'anim-touch-sway' : ''
+          }`}
+          style={{
+            transform: isTouch
+              ? undefined
+              : `rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg)`,
+          }}
+        >
+          {children}
+        </div>
       </div>
     </div>
   );

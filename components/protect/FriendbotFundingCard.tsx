@@ -151,7 +151,7 @@ export function FriendbotFundingCard({
                 type="button"
                 disabled={busy || checking}
                 onClick={() => void handleFund()}
-                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-3.5 py-1.5 text-xs font-bold text-white shadow-[0_2px_0_rgba(14,27,51,0.35)] hover:bg-[#1E2F54] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-3.5 py-2 text-xs font-bold text-white shadow-[0_2px_0_rgba(14,27,51,0.35)] hover:bg-[#1E2F54] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[36px] sm:py-1.5"
               >
                 {busy ? (
                   <>
@@ -170,7 +170,7 @@ export function FriendbotFundingCard({
                 type="button"
                 disabled={busy || checking}
                 onClick={() => void handleRecheck()}
-                className="inline-flex items-center gap-1 rounded-xl border-2 border-[#0E1B33] bg-white px-3 py-1.5 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#EEF3F8] disabled:opacity-50"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border-2 border-[#0E1B33] bg-white px-3 py-2 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#EEF3F8] disabled:opacity-50 sm:min-h-[36px] sm:py-1.5"
               >
                 {checking ? <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" /> : null}
                 Check again
@@ -181,7 +181,7 @@ export function FriendbotFundingCard({
                   type="button"
                   disabled={busy}
                   onClick={onSkip}
-                  className="ml-auto text-xs font-bold text-[#0E1B33]/65 underline underline-offset-2 hover:text-[#0E1B33]"
+                  className="ml-auto min-h-[44px] text-xs font-bold text-[#0E1B33]/65 underline underline-offset-2 hover:text-[#0E1B33] sm:min-h-0"
                 >
                   {skipLabel}
                 </button>
