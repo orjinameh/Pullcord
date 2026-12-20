@@ -246,6 +246,7 @@ export function TryItTab({
                 <motion.div
                   aria-hidden="true"
                   className="flex items-center -space-x-2"
+                  initial={{ x: 12, opacity: 0.45 }}
                   animate={
                     prefersReducedMotion
                       ? undefined
@@ -386,6 +387,7 @@ export function TryItTab({
                 className="h-auto w-full"
               >
                 <motion.g
+                  initial={{ x: -120, opacity: 0.35 }}
                   animate={
                     step === 1
                       ? { x: 0, opacity: 1 }
