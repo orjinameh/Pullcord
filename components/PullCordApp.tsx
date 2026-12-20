@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useReducedMotionSafe } from '@/lib/use-reduced-motion-safe';
-import { Check, Copy, FileCheck2, LogOut, Wallet } from 'lucide-react';
+import { Check, ChevronDown, Copy, FileCheck2, LogOut, Wallet } from 'lucide-react';
 import { PullCordClient, type DemoSession } from '@/lib/pullcord';
 import { formatTokenAmount, computeRescueFingerprint } from '@/lib/pullcord/crypto';
 import { TESTNET_DEPLOYMENT } from '@/lib/deployments';
@@ -111,6 +111,7 @@ export function PullCordApp() {
   const [wallet, setWallet] = useState<ConnectedWallet | null>(null);
   const [walletMenuOpen, setWalletMenuOpen] = useState(false);
   const [addrCopied, setAddrCopied] = useState(false);
+  const [disclosuresOpen, setDisclosuresOpen] = useState(false);
 
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const walletMenuRef = useRef<HTMLDivElement>(null);
@@ -591,11 +592,11 @@ export function PullCordApp() {
       };
 
   return (
-    <div className="relative flex min-h-[100dvh] h-[100dvh] w-full flex-col overflow-hidden bg-[#EEF3F8] text-[#0E1B33]">
+    <div className="relative flex min-h-[100dvh] w-full flex-col bg-[#EEF3F8] text-[#0E1B33]">
       <div aria-hidden="true" className="mesh-bg pointer-events-none fixed inset-0 z-0" />
       <div aria-hidden="true" className="grain-overlay pointer-events-none fixed inset-0 z-0" />
 
-      <header className="print-hide relative z-20 shrink-0 border-b border-[#0E1B33]/10 bg-[#EEF3F8]/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+      <header className="print-hide sticky top-0 z-20 shrink-0 border-b border-[#0E1B33]/10 bg-[#EEF3F8]/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-2 gap-y-2 py-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:gap-x-3 sm:px-6 lg:flex-nowrap lg:py-2.5">
           <button
             type="button"
@@ -758,7 +759,7 @@ export function PullCordApp() {
         </div>
       </header>
 
-      <main className="scene-perspective relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
+      <main className="scene-perspective relative z-10 flex flex-1 flex-col overflow-x-clip">
         <AnimatePresence mode="wait">
           <motion.section
             key={activeTab}
@@ -769,7 +770,7 @@ export function PullCordApp() {
             animate={tabTransition.animate}
             exit={tabTransition.exit}
             transition={{ duration: prefersReducedMotion ? 0 : 0.45, ease: [0.16, 1, 0.3, 1] }}
-            className="preserve-3d flex min-h-full w-full flex-col"
+            className="preserve-3d flex w-full flex-1 flex-col"
           >
             {activeTab === 'home' && (
               <HomeTab
@@ -811,8 +812,29 @@ export function PullCordApp() {
         </AnimatePresence>
       </main>
 
-      <footer className="print-hide relative z-20 shrink-0 border-t border-[#0E1B33]/10 bg-[#EEF3F8]/90 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] text-center text-[11px] leading-snug text-[#0E1B33]/65 backdrop-blur-sm sm:px-14">
-        Stellar Testnet · tUSDC is a demo token · throwaway demo keys run in your browser · fee envelope sponsored with Ed25519 under Protocol 30; rescue auth verifies native ML-DSA-65 inside Soroban.
+      <footer className="print-hide relative z-10 mt-auto shrink-0 border-t border-[#0E1B33]/10 bg-[#EEF3F8] px-4 py-3 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] text-center text-[11px] leading-snug text-[#0E1B33]/65 sm:px-14">
+        <div className="sm:hidden">
+          <button
+            type="button"
+            aria-expanded={disclosuresOpen}
+            onClick={() => setDisclosuresOpen((open) => !open)}
+            className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#0E1B33]/75 hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A]"
+          >
+            <span>Disclosures</span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform ${disclosuresOpen ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
+          </button>
+          {disclosuresOpen && (
+            <p className="mt-1.5 text-[11px] leading-relaxed text-[#0E1B33]/65">
+              Stellar Testnet · tUSDC is a demo token · throwaway demo keys run in your browser · fee envelope sponsored with Ed25519 under Protocol 30; rescue auth verifies native ML-DSA-65 inside Soroban.
+            </p>
+          )}
+        </div>
+        <p className="hidden sm:block">
+          Stellar Testnet · tUSDC is a demo token · throwaway demo keys run in your browser · fee envelope sponsored with Ed25519 under Protocol 30; rescue auth verifies native ML-DSA-65 inside Soroban.
+        </p>
       </footer>
 
       <AnimatePresence>
@@ -824,7 +846,7 @@ export function PullCordApp() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.96 }}
             transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
-            className="print-hide fixed bottom-[max(3.5rem,calc(env(safe-area-inset-bottom)+3rem))] right-[max(1rem,env(safe-area-inset-right))] z-40 flex items-center gap-3 rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-3.5 py-2.5 text-xs font-semibold text-white shadow-[0_4px_0_rgba(14,27,51,0.35)] sm:right-6"
+            className="print-hide fixed bottom-[max(1rem,calc(env(safe-area-inset-bottom)+0.75rem))] right-[max(1rem,env(safe-area-inset-right))] z-40 flex items-center gap-3 rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-3.5 py-2.5 text-xs font-semibold text-white shadow-[0_4px_0_rgba(14,27,51,0.35)] sm:right-6"
           >
             <span>Receipt added</span>
             <button

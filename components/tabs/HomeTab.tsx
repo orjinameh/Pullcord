@@ -80,7 +80,7 @@ export function HomeTab({ isActive, onProtect, onWatchDemo }: HomeTabProps) {
   const thiefActive = displayPhase >= 1 && displayPhase <= 2;
 
   return (
-    <div className="relative mx-auto my-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5 sm:gap-6 sm:px-6 lg:gap-7">
+    <div className="relative mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 pt-5 pb-8 sm:gap-6 sm:px-6 sm:pt-6 lg:my-auto lg:gap-7">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
           className="anim-bob-slow absolute left-[3%] top-[10%] h-5 w-5 rotate-12 rounded-md border-2 border-[#0E1B33]/30 bg-[#52D9C7]/55"
@@ -113,102 +113,102 @@ export function HomeTab({ isActive, onProtect, onWatchDemo }: HomeTabProps) {
         </div>
       </div>
 
-      <div className="relative z-10 flex flex-col items-center gap-5 lg:flex-row lg:justify-between lg:gap-8">
-        <div className="flex max-w-lg flex-col items-center text-center lg:items-start lg:text-left">
-          <h1 className="font-display text-balance text-3xl font-extrabold leading-[1.05] tracking-tight text-[#0E1B33] sm:text-5xl lg:text-[56px]">
+      <div className="relative z-10 grid grid-cols-1 items-center gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-x-10 lg:gap-y-0">
+        <div className="order-1 flex max-w-lg flex-col items-center justify-self-center text-center lg:col-start-1 lg:row-start-1 lg:items-start lg:self-end lg:justify-self-start lg:text-left">
+          <h1 className="font-display text-balance text-3xl font-extrabold leading-[1.06] tracking-tight text-[#0E1B33] sm:text-5xl lg:text-[56px]">
             Undo button for stolen wallets.
           </h1>
           <p className="mt-3 max-w-md text-sm leading-relaxed text-[#0E1B33]/75 sm:text-base">
             Small spends go straight through. Big transfers pause in a holding lane so a post-quantum emergency cord can stop them and sweep funds to safety.
           </p>
-
-          <div className="mt-5 flex w-full flex-wrap items-center justify-center gap-3 sm:w-auto lg:justify-start">
-            <button
-              type="button"
-              onClick={onProtect}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-5 py-2.5 text-sm font-bold text-white shadow-[0_4px_0_rgba(14,27,51,0.4)] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_rgba(14,27,51,0.4)] active:translate-y-0.5 active:shadow-[0_2px_0_rgba(14,27,51,0.4)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#3B4B7A]/35 sm:flex-none"
-            >
-              <ShieldCheck className="h-4 w-4 text-[#52D9C7]" aria-hidden="true" />
-              Protect my funds
-            </button>
-            <button
-              type="button"
-              onClick={onWatchDemo}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border-2 border-[#0E1B33] bg-[#FF5A47] px-5 py-2.5 text-sm font-bold text-white shadow-[0_4px_0_#0E1B33] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_#0E1B33] active:translate-y-0.5 active:shadow-[0_2px_0_#0E1B33] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FF5A47]/40 sm:flex-none"
-            >
-              Watch the demo
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
         </div>
 
-        <div className="relative flex w-full flex-1 items-center justify-center pt-4 lg:pt-0">
+        <div className="order-3 flex w-full flex-wrap items-center justify-center gap-3 sm:w-auto sm:justify-self-center lg:col-start-1 lg:row-start-2 lg:mt-6 lg:justify-start lg:self-start lg:justify-self-start">
+          <button
+            type="button"
+            onClick={onProtect}
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-5 py-2.5 text-sm font-bold text-white shadow-[0_4px_0_rgba(14,27,51,0.4)] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_rgba(14,27,51,0.4)] active:translate-y-0.5 active:shadow-[0_2px_0_rgba(14,27,51,0.4)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#3B4B7A]/35 sm:flex-none"
+          >
+            <ShieldCheck className="h-4 w-4 text-[#52D9C7]" aria-hidden="true" />
+            Protect my funds
+          </button>
+          <button
+            type="button"
+            onClick={onWatchDemo}
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border-2 border-[#0E1B33] bg-[#FF5A47] px-5 py-2.5 text-sm font-bold text-white shadow-[0_4px_0_#0E1B33] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_#0E1B33] active:translate-y-0.5 active:shadow-[0_2px_0_#0E1B33] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FF5A47]/40 sm:flex-none"
+          >
+            Watch the demo
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="order-2 relative flex w-full items-center justify-center py-2 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:py-0">
           <IsoStage
             isActive={isActive}
             maxTilt={6}
-            designWidth={390}
-            designHeight={280}
-            maxScale={1.05}
+            designWidth={340}
+            designHeight={268}
+            maxScale={1.08}
             label="Animated isometric PullCord vault where a hooded block thief slides a stolen key toward the glass door, the coral emergency cord drops, the vault slams shut, and escaping coins snap back inside."
           >
-            <div className="relative flex items-end justify-center pt-10">
+            <div className="relative flex h-[268px] w-[340px] items-end justify-center pb-8">
               <div
                 aria-hidden="true"
-                className="absolute -bottom-5 left-1/2 h-14 w-[340px] -translate-x-1/2 rounded-[26px] border-2 border-[#0E1B33] bg-[#DCE5F0]"
+                className="absolute bottom-2 left-1/2 h-12 w-[276px] rounded-[24px] border-2 border-[#0E1B33] bg-[#DCE5F0]"
                 style={{
                   transform: 'translateX(-50%) rotateX(62deg)',
-                  boxShadow: '0 10px 0 #8599B3',
+                  boxShadow: '0 8px 0 #8599B3',
                 }}
               />
 
               <motion.div
-                className="relative z-20 -mr-4 flex flex-col items-center pb-2"
+                className="relative z-20 -mr-3 flex flex-col items-center pb-2"
                 animate={
                   thiefActive
-                    ? { x: 24, y: -4 }
+                    ? { x: 18, y: -4 }
                     : displayPhase >= 3
-                      ? { x: -16, y: 0 }
+                      ? { x: -10, y: 0 }
                       : { x: 0, y: 0 }
                 }
                 transition={{ type: 'spring', stiffness: 160, damping: 16 }}
               >
-                <IsoBlock width={44} height={40} depth={14} hue="ink" radius={12} showShadow={false}>
+                <IsoBlock width={42} height={38} depth={12} hue="ink" radius={11} showShadow={false}>
                   <div className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-[#FF8C7E]" />
                     <span className="h-2 w-2 rounded-full bg-[#FF8C7E]" />
                   </div>
                 </IsoBlock>
-                <IsoBlock width={52} height={54} depth={16} hue="ink" radius={12} className="-mt-1" />
+                <IsoBlock width={48} height={50} depth={14} hue="ink" radius={11} className="-mt-1" />
                 <motion.div
-                  className="pointer-events-none absolute -right-11 top-11 z-30"
+                  className="pointer-events-none absolute -right-10 top-10 z-30"
                   animate={
                     thiefActive
-                      ? { x: 22, rotate: -6 }
+                      ? { x: 18, rotate: -6 }
                       : displayPhase >= 3
-                        ? { x: -8, rotate: 24, y: 10 }
+                        ? { x: -6, rotate: 24, y: 10 }
                         : { x: 0, rotate: 0 }
                   }
                   transition={{ type: 'spring', stiffness: 180, damping: 15 }}
                 >
-                  <Key3D size={56} hue="coral" snapped={displayPhase >= 3} />
+                  <Key3D size={50} hue="coral" snapped={displayPhase >= 3} />
                 </motion.div>
               </motion.div>
 
               <div className="relative z-10 flex flex-col items-center">
-                <div className="absolute -right-7 -top-14 z-30">
-                  <Cord3D length={62} pulled={cordDropped} draggable={false} label="Decorative emergency cord" />
+                <div className="absolute -right-6 -top-12 z-30">
+                  <Cord3D length={54} pulled={cordDropped} draggable={false} label="Decorative emergency cord" />
                 </div>
 
                 <div className={vaultClosed ? '' : 'anim-bob-slow'}>
                   <IsoBlock
-                    width={176}
-                    height={162}
-                    depth={30}
+                    width={162}
+                    height={148}
+                    depth={26}
                     hue={vaultClosed ? 'teal' : 'vault'}
-                    radius={20}
+                    radius={18}
                   >
                     <div
-                      className="relative flex h-[122px] w-[134px] items-center justify-center overflow-hidden rounded-2xl border-2 border-[#0E1B33]"
+                      className="relative flex h-[112px] w-[124px] items-center justify-center overflow-hidden rounded-2xl border-2 border-[#0E1B33]"
                       style={{
                         background:
                           'linear-gradient(145deg, rgba(255,255,255,0.45) 0%, rgba(238,243,248,0.85) 100%)',
@@ -278,18 +278,12 @@ export function HomeTab({ isActive, onProtect, onWatchDemo }: HomeTabProps) {
             >
               <div className="flex w-full items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className={`h-3 w-3 rounded-full border-2 border-[#0E1B33] ${lane.accent}`} />
+                  <span className={`h-3 w-3 shrink-0 rounded-full border-2 border-[#0E1B33] ${lane.accent}`} />
                   <span className="font-display text-base font-bold text-[#0E1B33]">
                     {lane.title}
                   </span>
                 </div>
-                {lane.id === 'cord' ? (
-                  <Shield3D size={22} hue="coral" />
-                ) : (
-                  <span className="font-mono text-[10px] font-semibold text-[#0E1B33]/60">
-                    {lane.tag}
-                  </span>
-                )}
+                {lane.id === 'cord' && <Shield3D size={22} hue="coral" />}
               </div>
               <p className="mt-1.5 text-xs leading-snug text-[#0E1B33]/75">
                 {active ? lane.detail : lane.tag}

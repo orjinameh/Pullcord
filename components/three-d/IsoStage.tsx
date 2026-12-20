@@ -66,7 +66,7 @@ export function IsoStage({
     const updateScale = () => {
       const width = el.clientWidth;
       if (width <= 0) return;
-      const available = Math.max(120, width - 8);
+      const available = Math.max(120, width - 32);
       const next = Math.min(maxScale, available / designWidth);
       setAutoScale(Number(next.toFixed(3)));
     };

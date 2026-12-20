@@ -513,7 +513,7 @@ export function ProtectTab({
             : 'Vault active';
 
   return (
-    <div className="mx-auto my-auto grid w-full max-w-6xl grid-cols-1 items-start gap-5 px-4 py-5 sm:gap-6 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:py-6">
+    <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-start gap-5 px-4 pt-5 pb-8 sm:gap-6 sm:px-6 lg:my-auto lg:grid-cols-12 lg:gap-8 lg:py-6">
       <div className="min-w-0 space-y-4 lg:col-span-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
