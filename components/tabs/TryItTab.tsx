@@ -27,6 +27,7 @@ import type { RunState } from '@/lib/proof-model';
 interface TryItTabProps {
   isActive: boolean;
   mode: 'live' | 'replay';
+  sponsorLow?: boolean;
   runState: RunState;
   busy: boolean;
   busyLabel: string | null;
@@ -47,6 +48,7 @@ const STEPS = [
 export function TryItTab({
   isActive,
   mode,
+  sponsorLow = false,
   runState,
   busy,
   busyLabel,
@@ -108,8 +110,16 @@ export function TryItTab({
         {mode === 'replay' && (
           <div className="flex items-center justify-between gap-3 rounded-xl border-2 border-[#0E1B33] bg-[#FFF4DC] px-3.5 py-2 text-xs font-medium text-[#0E1B33] shadow-[0_2px_0_#0E1B33]">
             <span>
-              <strong>Verified Replay:</strong> Read-only replay of a confirmed Testnet run. Every hash and balance comes from{' '}
-              <span className="font-mono">deployments/testnet.json</span>.
+              {sponsorLow ? (
+                <>
+                  <strong>Sponsor temporarily low:</strong> The demo sponsor is temporarily low on test XLM. Showing the verified replay instead.
+                </>
+              ) : (
+                <>
+                  <strong>Verified Replay:</strong> Read-only replay of a confirmed Testnet run. Every hash and balance comes from{' '}
+                  <span className="font-mono">deployments/testnet.json</span>.
+                </>
+              )}
             </span>
           </div>
         )}

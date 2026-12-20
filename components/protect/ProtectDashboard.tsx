@@ -29,6 +29,7 @@ import {
   type SavedVaultMeta,
 } from '@/lib/device-keys';
 import { DEFAULT_EXPLORER_URL, pullVaultCord, sendFromVault } from '@/lib/protect-client';
+import type { StoredReceipt } from '@/lib/receipts';
 import { shortenAddress } from '@/lib/wallet';
 
 export interface DashboardTxEntry {
@@ -47,6 +48,7 @@ interface ProtectDashboardProps {
   initialTxEntries: DashboardTxEntry[];
   onGoDeposit: () => void;
   onLiveStateChange: (state: VaultState | null) => void;
+  onReceipt?: (receipt: StoredReceipt) => void;
 }
 
 function formatCountdown(secondsLeft: number): string {
@@ -68,6 +70,7 @@ export function ProtectDashboard({
   initialTxEntries,
   onGoDeposit,
   onLiveStateChange,
+  onReceipt,
 }: ProtectDashboardProps) {
   const [liveState, setLiveState] = useState<VaultState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -237,6 +240,11 @@ export function ProtectDashboard({
         amount: sendAmount.trim(),
       });
       if (result.txHash) {
+        const url = result.explorerUrl || explorerTxUrl(DEFAULT_EXPLORER_URL, result.txHash);
+        const detail =
+          result.lane === 'hold' && result.pendingId !== undefined
+            ? `Holding lane #${result.pendingId}`
+            : 'Instant lane';
         appendTx({
           id: result.txHash,
           label:
@@ -244,11 +252,21 @@ export function ProtectDashboard({
               ? `Fast spend · ${result.amountFormatted} tUSDC`
               : `Queued · ${result.amountFormatted} tUSDC`,
           txHash: result.txHash,
-          explorerUrl: result.explorerUrl || explorerTxUrl(DEFAULT_EXPLORER_URL, result.txHash),
-          detail:
-            result.lane === 'hold' && result.pendingId !== undefined
-              ? `Holding lane #${result.pendingId}`
-              : 'Instant lane',
+          explorerUrl: url,
+          detail,
+        });
+        onReceipt?.({
+          id: `protect:${result.txHash}`,
+          source: 'protect',
+          vaultId: vault.vaultId,
+          title: result.lane === 'fast' ? 'Fast-lane send' : 'Queued transfer',
+          subtitle: `${detail} to ${shortenAddress(destination)}`,
+          amountFormatted: result.amountFormatted,
+          status: 'confirmed',
+          txHash: result.txHash,
+          ledger: result.ledger ?? null,
+          explorerUrl: url,
+          timestamp: new Date().toISOString(),
         });
       }
       setSendTo('');
@@ -317,12 +335,27 @@ export function ProtectDashboard({
           res.explorerUrl || (res.txHash ? explorerTxUrl(DEFAULT_EXPLORER_URL, res.txHash) : undefined),
       });
       if (res.txHash) {
+        const url = res.explorerUrl || explorerTxUrl(DEFAULT_EXPLORER_URL, res.txHash);
+        const sweptFormatted = formatTokenAmount(res.sweptAmountRaw, 7);
         appendTx({
           id: res.txHash,
-          label: `Emergency cord · Swept ${formatTokenAmount(res.sweptAmountRaw, 7)} tUSDC`,
+          label: `Emergency cord · Swept ${sweptFormatted} tUSDC`,
           txHash: res.txHash,
-          explorerUrl: res.explorerUrl || explorerTxUrl(DEFAULT_EXPLORER_URL, res.txHash),
+          explorerUrl: url,
           detail: `To ${shortenAddress(destination)}`,
+        });
+        onReceipt?.({
+          id: `protect:${res.txHash}`,
+          source: 'protect',
+          vaultId: vault.vaultId,
+          title: 'Emergency cord pulled',
+          subtitle: `Froze key & swept to ${shortenAddress(destination)}`,
+          amountFormatted: sweptFormatted,
+          status: 'confirmed',
+          txHash: res.txHash,
+          ledger: res.ledger ?? null,
+          explorerUrl: url,
+          timestamp: new Date().toISOString(),
         });
       }
       await fetchLive();

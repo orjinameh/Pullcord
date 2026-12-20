@@ -40,6 +40,32 @@ export const VAULT_CREATE_RATE_LIMIT_PER_HOUR = (() => {
   return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 5;
 })();
 
+export const HORIZON_URL =
+  process.env.HORIZON_URL || 'https://horizon-testnet.stellar.org';
+
+export const SPONSOR_MIN_BALANCE_XLM = (() => {
+  const raw = Number(process.env.SPONSOR_MIN_BALANCE_XLM || '200');
+  return Number.isFinite(raw) && raw >= 0 ? raw : 200;
+})();
+
+export const POW_DIFFICULTY_BITS = (() => {
+  const raw = Number(process.env.POW_DIFFICULTY_BITS || '18');
+  return Number.isFinite(raw) && raw >= 8 && raw <= 26 ? Math.floor(raw) : 18;
+})();
+
+export const SPONSOR_MAX_TX_PER_DAY = (() => {
+  const raw = Number(process.env.SPONSOR_MAX_TX_PER_DAY || '2000');
+  return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 2000;
+})();
+
+export function getUpstashConfig(): { url: string; token: string } | null {
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  if (!url || !token) return null;
+  if (!/^https:\/\//i.test(url)) return null;
+  return { url: url.replace(/\/$/, ''), token };
+}
+
 export function getTestUsdcContractId(): string | undefined {
   return process.env.TEST_USDC_CONTRACT_ID || TESTNET_DEPLOYMENT.testUsdcContractId;
 }

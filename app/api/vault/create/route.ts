@@ -14,42 +14,32 @@ import {
   explorerTxUrl,
   getPullCordWasmHash,
   getTestUsdcContractId,
-  isSponsorConfigured,
 } from '@/lib/server/config';
+import { clientIpFromRequest, errorJsonResponse } from '@/lib/server/http';
+import { verifyPowSubmission } from '@/lib/server/pow';
 import {
-  clientIpFromRequest,
-  errorJsonResponse,
-  vaultCreateAddressLimiter,
-  vaultCreateIpLimiter,
-} from '@/lib/server/http';
+  checkDailySponsoredTxBudget,
+  checkRateLimit,
+  rateLimitResponse,
+} from '@/lib/server/rate-limit';
 import { createVaultRequestSchema } from '@/lib/server/schemas';
 import { signVaultRelayToken } from '@/lib/server/session-token';
+import { assertSponsorReady } from '@/lib/server/sponsor-guard';
 import { createContractFromWasmHash, invokeContract } from '@/lib/server/stellar';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
-  if (!isSponsorConfigured()) {
-    return Response.json(
-      {
-        ok: false,
-        errorCode: 'SponsorNotConfigured',
-        message: 'Live Testnet vault creation is not available right now.',
-      },
-      { status: 503 },
-    );
-  }
+  const blocked = await assertSponsorReady();
+  if (blocked) return blocked;
 
   const ip = clientIpFromRequest(req);
-  if (!vaultCreateIpLimiter.allow(ip)) {
-    return Response.json(
-      {
-        ok: false,
-        errorCode: 'RateLimited',
-        message: 'Hourly vault creation limit reached for this network. Please try again later.',
-      },
-      { status: 429 },
+  const ipLimit = await checkRateLimit('vault-create-ip', ip, 3600, 10);
+  if (!ipLimit.allowed) {
+    return rateLimitResponse(
+      'Hourly vault creation limit reached for this network.',
+      ipLimit.retryAfterSecs,
     );
   }
 
@@ -77,14 +67,31 @@ export async function POST(req: Request) {
   }
 
   const input = parsed.data;
-  if (!vaultCreateAddressLimiter.allow(input.ownerAddress)) {
+  const powCheck = verifyPowSubmission(input.pow);
+  if (!powCheck.ok) {
     return Response.json(
       {
         ok: false,
-        errorCode: 'RateLimited',
-        message: 'Hourly vault creation limit reached for this wallet. Please try again later.',
+        errorCode: powCheck.errorCode,
+        message: powCheck.message,
       },
-      { status: 429 },
+      { status: powCheck.status },
+    );
+  }
+
+  const addrLimit = await checkRateLimit('vault-create-addr', input.ownerAddress, 3600, 5);
+  if (!addrLimit.allowed) {
+    return rateLimitResponse(
+      'Hourly vault creation limit reached for this wallet.',
+      addrLimit.retryAfterSecs,
+    );
+  }
+
+  const daily = await checkDailySponsoredTxBudget();
+  if (!daily.allowed) {
+    return rateLimitResponse(
+      'Daily sponsored transaction limit reached on Testnet.',
+      daily.retryAfterSecs,
     );
   }
 

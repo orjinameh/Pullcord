@@ -48,16 +48,21 @@ import {
 } from '@/lib/pullcord/crypto';
 import type { RescueKeypair, VaultState } from '@/lib/pullcord/types';
 import { shortenAddress, type ConnectedWallet } from '@/lib/wallet';
+import { solvePowChallenge } from '@/lib/pow-client';
+import type { StoredReceipt } from '@/lib/receipts';
 
 type ProtectStep = 'connect' | 'create' | 'deposit' | 'dashboard';
 
 interface ProtectTabProps {
   isActive: boolean;
   mode: 'live' | 'replay';
+  sponsorLow: boolean;
   client: PullCordClient;
   wallet: ConnectedWallet | null;
   onOpenConnect: () => void;
   onWatchDemo: () => void;
+  onReceipt: (receipt: StoredReceipt) => void;
+  onActiveVaultChange: (info: { vaultId: string; rescueFingerprint: string } | null) => void;
 }
 
 interface FaucetResult {
@@ -86,10 +91,13 @@ const STEPS: Array<{ id: ProtectStep; label: string }> = [
 export function ProtectTab({
   isActive,
   mode,
+  sponsorLow,
   client,
   wallet,
   onOpenConnect,
   onWatchDemo,
+  onReceipt,
+  onActiveVaultChange,
 }: ProtectTabProps) {
   const [step, setStep] = useState<ProtectStep>(wallet ? 'create' : 'connect');
   const [savedVaults, setSavedVaults] = useState<SavedVaultMeta[]>([]);
@@ -103,6 +111,7 @@ export function ProtectTab({
   const [delaySecs, setDelaySecs] = useState('60');
   const [allowlistText, setAllowlistText] = useState('');
   const [createBusy, setCreateBusy] = useState(false);
+  const [createStatusLabel, setCreateStatusLabel] = useState('Creating your vault on Testnet…');
   const [createError, setCreateError] = useState<string | null>(null);
 
   // Mandatory rescue backup gate (private key kept ONLY in React state until dismissed)
@@ -116,6 +125,7 @@ export function ProtectTab({
     Extract<FriendbotFundingResult, { ok: true }> | null
   >(null);
   const [faucetBusy, setFaucetBusy] = useState(false);
+  const [faucetLabel, setFaucetLabel] = useState('Minting…');
   const [faucetResult, setFaucetResult] = useState<FaucetResult | null>(null);
   const [depositAmount, setDepositAmount] = useState('100');
   const [depositBusy, setDepositBusy] = useState(false);
@@ -162,6 +172,22 @@ export function ProtectTab({
       window.cancelAnimationFrame(rafId);
     };
   }, [wallet]);
+
+  // Report active Protect vault ID & on-chain rescue public key fingerprint for the Proofs Rescue Card
+  useEffect(() => {
+    if (activeVault) {
+      const fingerprint =
+        dashboardLiveState?.status.rescuePubkeyHash || activeVault.rescueFingerprint;
+      onActiveVaultChange({ vaultId: activeVault.vaultId, rescueFingerprint: fingerprint });
+    } else if (watchedVaultId && vaultState?.status.rescuePubkeyHash) {
+      onActiveVaultChange({
+        vaultId: watchedVaultId,
+        rescueFingerprint: vaultState.status.rescuePubkeyHash,
+      });
+    } else {
+      onActiveVaultChange(null);
+    }
+  }, [activeVault, dashboardLiveState, watchedVaultId, vaultState, onActiveVaultChange]);
 
   const fetchWatchedVault = useCallback(
     async (contractId: string) => {
@@ -238,6 +264,7 @@ export function ProtectTab({
     }
 
     setCreateBusy(true);
+    setCreateStatusLabel('Securing request…');
     try {
       // Both keys are generated locally in the browser. Private keys never leave this device.
       const hot = generateHotKeypair();
@@ -251,6 +278,7 @@ export function ProtectTab({
         dailyCap: dailyCap.trim(),
         delaySecs: delayNum,
         allowlist,
+        onStatus: (msg) => setCreateStatusLabel(msg),
       });
 
       const meta: SavedVaultMeta = {
@@ -275,22 +303,47 @@ export function ProtectTab({
       setActiveVault(meta);
 
       const initialEntries: DashboardTxEntry[] = [];
+      const createdAt = res.createdAt || new Date().toISOString();
       if (res.txHashes.deploy) {
+        const deployUrl =
+          res.explorerUrls.deploy || explorerTxUrl(DEFAULT_EXPLORER_URL, res.txHashes.deploy);
         initialEntries.push({
           id: res.txHashes.deploy,
           label: 'Vault deployed',
           txHash: res.txHashes.deploy,
-          explorerUrl:
-            res.explorerUrls.deploy || explorerTxUrl(DEFAULT_EXPLORER_URL, res.txHashes.deploy),
+          explorerUrl: deployUrl,
+        });
+        onReceipt({
+          id: `protect:${res.txHashes.deploy}`,
+          source: 'protect',
+          vaultId: meta.vaultId,
+          title: 'Vault deployed',
+          subtitle: 'New PullCord vault contract created',
+          status: 'confirmed',
+          txHash: res.txHashes.deploy,
+          explorerUrl: deployUrl,
+          timestamp: createdAt,
         });
       }
       if (res.txHashes.init) {
+        const initUrl =
+          res.explorerUrls.init || explorerTxUrl(DEFAULT_EXPLORER_URL, res.txHashes.init);
         initialEntries.push({
           id: res.txHashes.init,
           label: 'Vault rules activated',
           txHash: res.txHashes.init,
-          explorerUrl:
-            res.explorerUrls.init || explorerTxUrl(DEFAULT_EXPLORER_URL, res.txHashes.init),
+          explorerUrl: initUrl,
+        });
+        onReceipt({
+          id: `protect:${res.txHashes.init}`,
+          source: 'protect',
+          vaultId: meta.vaultId,
+          title: 'Vault initialized',
+          subtitle: `Fast cap ${meta.fastCap} · Daily ${meta.dailyCap} · Hold ${meta.delaySecs}s`,
+          status: 'confirmed',
+          txHash: res.txHashes.init,
+          explorerUrl: initUrl,
+          timestamp: createdAt,
         });
       }
       setTxEntries(initialEntries);
@@ -329,14 +382,17 @@ export function ProtectTab({
   };
 
   const handleGetTestUsdc = async () => {
-    if (!wallet) return;
+    if (!wallet || mode !== 'live' || sponsorLow) return;
     setFaucetBusy(true);
+    setFaucetLabel('Securing request…');
     setFaucetResult(null);
     try {
+      const pow = await solvePowChallenge();
+      setFaucetLabel('Minting…');
       const res = await fetch('/api/faucet/mint', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ address: wallet.address }),
+        body: JSON.stringify({ address: wallet.address, pow }),
       });
       const data = (await res.json()) as FaucetResult;
       setFaucetResult(data);
@@ -367,16 +423,30 @@ export function ProtectTab({
         throw new Error(proof.errorMessage || 'Deposit failed on Testnet.');
       }
       const url = proof.explorerUrl || explorerTxUrl(DEFAULT_EXPLORER_URL, proof.txHash);
-      setDepositTx({ txHash: proof.txHash, explorerUrl: url, amount: depositAmount.trim() });
+      const amt = depositAmount.trim();
+      setDepositTx({ txHash: proof.txHash, explorerUrl: url, amount: amt });
       setTxEntries((prev) => [
         {
           id: proof.txHash as string,
-          label: `Deposited ${depositAmount.trim()} tUSDC`,
+          label: `Deposited ${amt} tUSDC`,
           txHash: proof.txHash as string,
           explorerUrl: url,
         },
         ...prev,
       ]);
+      onReceipt({
+        id: `protect:${proof.txHash}`,
+        source: 'protect',
+        vaultId: activeVault.vaultId,
+        title: 'Vault deposit',
+        subtitle: `From ${shortenAddress(wallet.address)}`,
+        amountFormatted: amt,
+        status: 'confirmed',
+        txHash: proof.txHash,
+        ledger: proof.ledger ?? null,
+        explorerUrl: url,
+        timestamp: new Date().toISOString(),
+      });
     } catch (err) {
       if (isAccountNotFoundError(err)) {
         setAccountStatus('unfunded');
@@ -505,9 +575,11 @@ export function ProtectTab({
           <div>
             <strong>Testnet only.</strong> Test tokens, no real value. PullCord protects funds you move into the vault. It does not protect your existing wallet. If you lose the rescue key, the vault can&apos;t be rescued.
           </div>
-          {mode === 'replay' && (
+          {(mode === 'replay' || sponsorLow) && (
             <div className="border-t border-[#0E1B33]/15 pt-1.5 text-[#C93829]">
-              Live Testnet sponsorship is currently unavailable. Creating new vaults and minting test tokens are paused right now.
+              {sponsorLow
+                ? 'The demo sponsor is temporarily low on test XLM. Creating new vaults and minting test tokens are paused right now.'
+                : 'Live Testnet sponsorship is currently unavailable. Creating new vaults and minting test tokens are paused right now.'}
             </div>
           )}
         </div>
@@ -686,13 +758,13 @@ export function ProtectTab({
 
             <button
               type="submit"
-              disabled={mode !== 'live' || createBusy}
+              disabled={mode !== 'live' || sponsorLow || createBusy}
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#FF5A47] px-4 py-2.5 text-sm font-bold text-white shadow-[0_4px_0_#0E1B33] hover:bg-[#E84836] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {createBusy ? (
                 <>
                   <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Creating your vault on Testnet…
+                  {createStatusLabel}
                 </>
               ) : (
                 <>
@@ -813,12 +885,12 @@ export function ProtectTab({
               </div>
               <button
                 type="button"
-                disabled={mode !== 'live' || faucetBusy}
+                disabled={mode !== 'live' || sponsorLow || faucetBusy}
                 onClick={handleGetTestUsdc}
                 className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-[#FFCC66] px-3 py-1.5 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#FFD980] disabled:opacity-50"
               >
                 <Coins className="h-3.5 w-3.5" aria-hidden="true" />
-                {faucetBusy ? 'Minting…' : 'Get test tUSDC'}
+                {faucetBusy ? faucetLabel : 'Get test tUSDC'}
               </button>
             </div>
 
@@ -932,6 +1004,7 @@ export function ProtectTab({
             initialTxEntries={txEntries}
             onGoDeposit={() => setStep('deposit')}
             onLiveStateChange={setDashboardLiveState}
+            onReceipt={onReceipt}
           />
         )}
 

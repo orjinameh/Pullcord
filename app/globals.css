@@ -321,34 +321,57 @@ body {
   }
 }
 
-/* Print stylesheet: ONLY show the Rescue Card */
+/* Dedicated print-only portal hidden on screen */
+#print-root {
+  display: none;
+}
+
+/* Print stylesheet: ONLY show the centered Rescue Card portal */
 @media print {
   @page {
-    margin: 18mm;
+    size: A4 portrait;
+    margin: 15mm;
   }
+  html,
   body {
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
     background: #ffffff !important;
     color: #0e1b33 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
-  body * {
-    visibility: hidden !important;
+  body > *:not(#print-root) {
+    display: none !important;
   }
-  #printable-rescue-card,
-  #printable-rescue-card * {
-    visibility: visible !important;
-  }
-  #printable-rescue-card {
-    position: fixed !important;
-    left: 50% !important;
-    top: 50% !important;
-    transform: translate(-50%, -50%) !important;
+  #print-root {
+    display: block !important;
+    position: static !important;
+    transform: none !important;
     width: 100% !important;
-    max-width: 460px !important;
-    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  .print-rescue-card {
+    position: static !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: 120mm !important;
+    margin: 0 auto !important;
+    overflow: visible !important;
     border: 2px solid #0e1b33 !important;
+    border-radius: 16px !important;
     background: #ffffff !important;
-    padding: 28px !important;
-    border-radius: 18px !important;
+    padding: 20px !important;
+    box-sizing: border-box !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   .print-hide {
     display: none !important;

@@ -13,8 +13,18 @@ import {
   buildReplayProofsList,
   mergeProof,
   proofFromTx,
+  type ProofRecord,
   type RunState,
 } from '@/lib/proof-model';
+import {
+  buildReferenceReceipt,
+  clearStoredReceipts,
+  loadStoredReceipts,
+  saveStoredReceipts,
+  upsertReceipt,
+  type StoredReceipt,
+} from '@/lib/receipts';
+import { solvePowChallenge } from '@/lib/pow-client';
 import {
   disconnectWallet,
   readPersistedWallet,
@@ -38,8 +48,27 @@ const TABS: Array<{ id: TabId; label: string }> = [
 interface HealthResponse {
   ok: boolean;
   sponsorConfigured: boolean;
+  sponsorLow?: boolean;
   network?: string;
   protocolVersion?: string;
+}
+
+function proofToStoredReceipt(record: ProofRecord, vaultId: string): StoredReceipt {
+  return {
+    id: `demo:${vaultId}:${record.id}:${record.txHash ?? record.errorCode ?? 'na'}`,
+    source: 'demo',
+    vaultId,
+    title: record.title,
+    subtitle: record.subtitle,
+    amountFormatted: record.amountFormatted,
+    status: record.kind === 'confirmed' ? 'confirmed' : 'rejected',
+    txHash: record.txHash ?? null,
+    ledger: record.ledger ?? null,
+    explorerUrl: record.explorerUrl ?? null,
+    errorCode: record.errorCode ?? null,
+    errorMessage: record.errorMessage ?? null,
+    timestamp: new Date().toISOString(),
+  };
 }
 
 function parseTabHash(hash: string): TabId {
@@ -56,6 +85,7 @@ export function PullCordApp() {
 
   const [healthChecked, setHealthChecked] = useState(false);
   const [mode, setMode] = useState<'live' | 'replay'>('replay');
+  const [sponsorLow, setSponsorLow] = useState(false);
   const [protocolVersion, setProtocolVersion] = useState<string>(
     TESTNET_DEPLOYMENT.protocolVersion,
   );
@@ -67,6 +97,16 @@ export function PullCordApp() {
   const [error, setError] = useState<string | null>(null);
 
   const [proofsOpen, setProofsOpen] = useState(false);
+  const [browserReceipts, setBrowserReceipts] = useState<StoredReceipt[]>([]);
+  const [restoredFromStorage, setRestoredFromStorage] = useState(false);
+  const [storageAvailable, setStorageAvailable] = useState(true);
+  const [unreadReceipts, setUnreadReceipts] = useState(0);
+  const [toastReceipt, setToastReceipt] = useState<StoredReceipt | null>(null);
+  const [activeProtectVault, setActiveProtectVault] = useState<{
+    vaultId: string;
+    rescueFingerprint: string;
+  } | null>(null);
+
   const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [wallet, setWallet] = useState<ConnectedWallet | null>(null);
   const [walletMenuOpen, setWalletMenuOpen] = useState(false);
@@ -74,6 +114,13 @@ export function PullCordApp() {
 
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const walletMenuRef = useRef<HTMLDivElement>(null);
+  const receiptsRef = useRef<StoredReceipt[]>([]);
+  const proofsOpenRef = useRef(false);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    proofsOpenRef.current = proofsOpen;
+  }, [proofsOpen]);
 
   const client = useMemo(
     () =>
@@ -95,11 +142,21 @@ export function PullCordApp() {
       if (window.location.hash) onHash();
       const saved = readPersistedWallet();
       if (saved) setWallet(saved);
+      const loaded = loadStoredReceipts();
+      setStorageAvailable(loaded.storageAvailable);
+      receiptsRef.current = loaded.receipts;
+      if (loaded.receipts.length > 0) {
+        setBrowserReceipts(loaded.receipts);
+        setRestoredFromStorage(true);
+      }
     });
     window.addEventListener('hashchange', onHash);
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('hashchange', onHash);
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
     };
   }, []);
 
@@ -130,7 +187,9 @@ export function PullCordApp() {
         const data = (await res.json()) as HealthResponse;
         if (!active) return;
         if (data.protocolVersion) setProtocolVersion(data.protocolVersion);
-        setMode(data.sponsorConfigured ? 'live' : 'replay');
+        const low = Boolean(data.sponsorLow);
+        setSponsorLow(low);
+        setMode(!low && data.sponsorConfigured ? 'live' : 'replay');
       } catch {
         if (active) setMode('replay');
       } finally {
@@ -165,14 +224,77 @@ export function PullCordApp() {
     tabRefs.current[nextIdx]?.focus();
   };
 
+  const addReceipt = useCallback((receipt: StoredReceipt) => {
+    const next = upsertReceipt(receiptsRef.current, receipt);
+    receiptsRef.current = next;
+    setBrowserReceipts(next);
+    const saved = saveStoredReceipts(next);
+    setStorageAvailable(saved);
+    if (!proofsOpenRef.current) {
+      setUnreadReceipts((count) => count + 1);
+      setToastReceipt(receipt);
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      toastTimerRef.current = window.setTimeout(() => {
+        setToastReceipt(null);
+      }, 5000);
+    }
+  }, []);
+
+  const handleOpenProofs = useCallback(() => {
+    setProofsOpen(true);
+    setUnreadReceipts(0);
+    setToastReceipt(null);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+  }, []);
+
+  const handleClearReceipts = useCallback(() => {
+    clearStoredReceipts();
+    receiptsRef.current = [];
+    setBrowserReceipts([]);
+    setRestoredFromStorage(false);
+    setUnreadReceipts(0);
+  }, []);
+
+  const provisionDemoWithPow = useCallback(async (): Promise<DemoSession> => {
+    setBusyLabel('Securing request…');
+    const pow = await solvePowChallenge();
+    setBusyLabel('Preparing live Testnet vaults…');
+    const res = await fetch('/api/demo/provision', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pow }),
+    });
+    const data = (await res.json()) as DemoSession & {
+      ok?: boolean;
+      errorCode?: string;
+      message?: string;
+    };
+    if (!res.ok || data.ok === false || !data.contractIds?.pullCordVault) {
+      if (data.errorCode === 'SponsorLow') {
+        setSponsorLow(true);
+        setMode('replay');
+      }
+      throw new Error(data.message || data.errorCode || 'Could not provision demo session.');
+    }
+    return data;
+  }, []);
+
   const ensureLiveSession = useCallback(async (): Promise<DemoSession> => {
     if (session) return session;
-    setBusyLabel('Preparing live Testnet vaults…');
-    const created = await client.provisionDemoSession();
+    const created = await provisionDemoWithPow();
     setSession(created);
-    setRunState(buildLiveInitialState(created));
+    const initial = buildLiveInitialState(created);
+    setRunState(initial);
+    if (initial.initialFastSpendProof.txHash) {
+      addReceipt(proofToStoredReceipt(initial.initialFastSpendProof, created.contractIds.pullCordVault));
+    }
     return created;
-  }, [session, client]);
+  }, [session, provisionDemoWithPow, addReceipt]);
 
   const refreshLiveBalances = useCallback(
     async (activeSession: DemoSession) => {
@@ -229,36 +351,54 @@ export function PullCordApp() {
       const activeSession = await ensureLiveSession();
       setBusyLabel('Simulating standard wallet drain ($4,500)…');
       const drain = await client.simulateOldAccountDrain(activeSession, '4500');
+      const drainProof = proofFromTx(
+        'oldDrain',
+        'Standard wallet drained',
+        'Classic account emptied immediately',
+        drain,
+        activeSession.explorerBaseUrl,
+        '4500',
+      );
       setRunState((prev) => ({
         ...prev,
-        proofs: mergeProof(
-          prev.proofs,
-          proofFromTx('oldDrain', 'Standard wallet drained', 'Classic account emptied immediately', drain, activeSession.explorerBaseUrl, '4500'),
-        ),
+        proofs: mergeProof(prev.proofs, drainProof),
       }));
+      addReceipt(proofToStoredReceipt(drainProof, activeSession.contractIds.pullCordVault));
 
       setBusyLabel('Testing direct bypass rejection…');
       const bypass = await client.attemptDirectBypass(activeSession, '4500');
+      const bypassProof = proofFromTx(
+        'directBypass',
+        'Direct bypass attempt',
+        'Custom account blocked transfer()',
+        bypass,
+        activeSession.explorerBaseUrl,
+        '4500',
+      );
       setRunState((prev) => ({
         ...prev,
-        proofs: mergeProof(
-          prev.proofs,
-          proofFromTx('directBypass', 'Direct bypass attempt', 'Custom account blocked transfer()', bypass, activeSession.explorerBaseUrl, '4500'),
-        ),
+        proofs: mergeProof(prev.proofs, bypassProof),
       }));
+      addReceipt(proofToStoredReceipt(bypassProof, activeSession.contractIds.pullCordVault));
 
       setBusyLabel('Queueing $4,500 transfer in holding lane…');
       const queued = await client.queueLargeTransfer(activeSession, '4500');
+      const queueProof = proofFromTx(
+        'queueTransfer',
+        'Large transfer held',
+        `Holding lane pending #${queued.pendingId}`,
+        queued.proof,
+        activeSession.explorerBaseUrl,
+        '4500',
+      );
       setRunState((prev) => ({
         ...prev,
         step: 1,
         pendingId: queued.pendingId,
         executeAfter: queued.executeAfter,
-        proofs: mergeProof(
-          prev.proofs,
-          proofFromTx('queueTransfer', 'Large transfer held', `Holding lane pending #${queued.pendingId}`, queued.proof, activeSession.explorerBaseUrl, '4500'),
-        ),
+        proofs: mergeProof(prev.proofs, queueProof),
       }));
+      addReceipt(proofToStoredReceipt(queueProof, activeSession.contractIds.pullCordVault));
       await refreshLiveBalances(activeSession);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -266,7 +406,7 @@ export function PullCordApp() {
       setBusy(false);
       setBusyLabel(null);
     }
-  }, [mode, ensureLiveSession, client, refreshLiveBalances]);
+  }, [mode, ensureLiveSession, client, refreshLiveBalances, addReceipt]);
 
   const handleStepTwo = useCallback(async () => {
     setError(null);
@@ -302,24 +442,23 @@ export function PullCordApp() {
       }
       const sweptRaw = pulled.sweptAmount ?? '0';
       const fingerprint = computeRescueFingerprint(session.rescueKeypair.publicKey);
+      const pullProof = proofFromTx(
+        'pullCord',
+        'Emergency cord pulled',
+        `Cancelled #${runState.pendingId}, froze key, swept to Safe Haven`,
+        pulled,
+        session.explorerBaseUrl,
+        formatTokenAmount(sweptRaw, 7),
+      );
       setRunState((prev) => ({
         ...prev,
         step: 2,
         frozen: true,
         sweptAmountRaw: sweptRaw,
         rescueFingerprint: fingerprint,
-        proofs: mergeProof(
-          prev.proofs,
-          proofFromTx(
-            'pullCord',
-            'Emergency cord pulled',
-            `Cancelled #${runState.pendingId}, froze key, swept to Safe Haven`,
-            pulled,
-            session.explorerBaseUrl,
-            formatTokenAmount(sweptRaw, 7),
-          ),
-        ),
+        proofs: mergeProof(prev.proofs, pullProof),
       }));
+      addReceipt(proofToStoredReceipt(pullProof, session.contractIds.pullCordVault));
       await refreshLiveBalances(session);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -327,7 +466,7 @@ export function PullCordApp() {
       setBusy(false);
       setBusyLabel(null);
     }
-  }, [mode, session, runState.pendingId, client, refreshLiveBalances]);
+  }, [mode, session, runState.pendingId, client, refreshLiveBalances, addReceipt]);
 
   const handleStepThree = useCallback(async () => {
     setError(null);
@@ -349,14 +488,20 @@ export function PullCordApp() {
     setBusyLabel('Testing stolen hot key after freeze ($5)…');
     try {
       const retry = await client.retryStolenKeySpend(session, '5');
+      const retryProof = proofFromTx(
+        'retryRevoked',
+        'Stolen key retry ($5)',
+        'Rejected because hot key is revoked',
+        retry,
+        session.explorerBaseUrl,
+        '5',
+      );
       setRunState((prev) => ({
         ...prev,
         step: 3,
-        proofs: mergeProof(
-          prev.proofs,
-          proofFromTx('retryRevoked', 'Stolen key retry ($5)', 'Rejected because hot key is revoked', retry, session.explorerBaseUrl, '5'),
-        ),
+        proofs: mergeProof(prev.proofs, retryProof),
       }));
+      addReceipt(proofToStoredReceipt(retryProof, session.contractIds.pullCordVault));
       await refreshLiveBalances(session);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -364,7 +509,7 @@ export function PullCordApp() {
       setBusy(false);
       setBusyLabel(null);
     }
-  }, [mode, session, client, refreshLiveBalances]);
+  }, [mode, session, client, refreshLiveBalances, addReceipt]);
 
   const handleReset = useCallback(async () => {
     setError(null);
@@ -373,18 +518,21 @@ export function PullCordApp() {
       return;
     }
     setBusy(true);
-    setBusyLabel('Provisioning a fresh Testnet session…');
     try {
-      const fresh = await client.provisionDemoSession();
+      const fresh = await provisionDemoWithPow();
       setSession(fresh);
-      setRunState(buildLiveInitialState(fresh));
+      const initial = buildLiveInitialState(fresh);
+      setRunState(initial);
+      if (initial.initialFastSpendProof.txHash) {
+        addReceipt(proofToStoredReceipt(initial.initialFastSpendProof, fresh.contractIds.pullCordVault));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
       setBusyLabel(null);
     }
-  }, [mode, client]);
+  }, [mode, provisionDemoWithPow, addReceipt]);
 
   const handleCopyAddress = async () => {
     if (!wallet) return;
@@ -403,12 +551,36 @@ export function PullCordApp() {
     setWalletMenuOpen(false);
   };
 
-  const proofsForDrawer = useMemo(() => {
-    if (mode === 'replay' && runState.proofs.length <= 1) {
-      return buildReplayProofsList();
+  const referenceReceipt = useMemo(() => buildReferenceReceipt(), []);
+
+  const rescueCardInfo = useMemo(() => {
+    if (activeTab === 'protect' && activeProtectVault) {
+      return {
+        vaultContractId: activeProtectVault.vaultId,
+        rescueFingerprint: activeProtectVault.rescueFingerprint,
+        isDemoKey: false,
+      };
     }
-    return runState.proofs;
-  }, [mode, runState.proofs]);
+    if (session) {
+      return {
+        vaultContractId: session.contractIds.pullCordVault,
+        rescueFingerprint: runState.rescueFingerprint,
+        isDemoKey: true,
+      };
+    }
+    if (activeProtectVault) {
+      return {
+        vaultContractId: activeProtectVault.vaultId,
+        rescueFingerprint: activeProtectVault.rescueFingerprint,
+        isDemoKey: false,
+      };
+    }
+    return {
+      vaultContractId: runState.vaultContractId,
+      rescueFingerprint: runState.rescueFingerprint,
+      isDemoKey: true,
+    };
+  }, [activeTab, activeProtectVault, session, runState.vaultContractId, runState.rescueFingerprint]);
 
   const tabTransition = prefersReducedMotion
     ? { initial: { opacity: 1 }, animate: { opacity: 1 }, exit: { opacity: 1 } }
@@ -505,11 +677,19 @@ export function PullCordApp() {
 
             <button
               type="button"
-              onClick={() => setProofsOpen(true)}
+              onClick={handleOpenProofs}
               className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-white px-2.5 py-1 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#DCE5F0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A]"
             >
               <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Proofs</span>
+              {unreadReceipts > 0 && (
+                <span
+                  aria-label={`${unreadReceipts} new receipt${unreadReceipts === 1 ? '' : 's'}`}
+                  className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FF5A47] px-1 font-mono text-[10px] font-bold leading-none text-white"
+                >
+                  {unreadReceipts > 9 ? '9+' : unreadReceipts}
+                </span>
+              )}
             </button>
 
             {wallet ? (
@@ -586,16 +766,20 @@ export function PullCordApp() {
               <ProtectTab
                 isActive={docVisible && activeTab === 'protect'}
                 mode={mode}
+                sponsorLow={sponsorLow}
                 client={client}
                 wallet={wallet}
                 onOpenConnect={() => setWalletModalOpen(true)}
                 onWatchDemo={() => selectTab('demo')}
+                onReceipt={addReceipt}
+                onActiveVaultChange={setActiveProtectVault}
               />
             )}
             {activeTab === 'demo' && (
               <TryItTab
                 isActive={docVisible && activeTab === 'demo'}
                 mode={mode}
+                sponsorLow={sponsorLow}
                 runState={runState}
                 busy={busy}
                 busyLabel={busyLabel}
@@ -615,13 +799,41 @@ export function PullCordApp() {
         Stellar Testnet · tUSDC is a demo token · throwaway demo keys run in your browser · fee envelope sponsored with Ed25519 under Protocol 30; rescue auth verifies native ML-DSA-65 inside Soroban.
       </footer>
 
+      <AnimatePresence>
+        {toastReceipt && !proofsOpen && (
+          <motion.div
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 16, scale: 0.96 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
+            className="print-hide fixed bottom-12 right-4 z-40 flex items-center gap-3 rounded-xl border-2 border-[#0E1B33] bg-[#0E1B33] px-3.5 py-2.5 text-xs font-semibold text-white shadow-[0_4px_0_rgba(14,27,51,0.35)] sm:right-6"
+          >
+            <span>Receipt added</span>
+            <button
+              type="button"
+              onClick={handleOpenProofs}
+              className="rounded-lg bg-[#10B5A0] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#0E9C8A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              View proofs
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <ProofsDrawer
         open={proofsOpen}
         onClose={() => setProofsOpen(false)}
-        proofs={proofsForDrawer}
-        rescueFingerprint={runState.rescueFingerprint}
-        vaultContractId={runState.vaultContractId}
-        mode={mode}
+        referenceReceipt={referenceReceipt}
+        browserReceipts={browserReceipts}
+        restoredFromStorage={restoredFromStorage}
+        storageAvailable={storageAvailable}
+        onClearReceipts={handleClearReceipts}
+        onRunDemo={() => selectTab('demo')}
+        rescueFingerprint={rescueCardInfo.rescueFingerprint}
+        vaultContractId={rescueCardInfo.vaultContractId}
+        isDemoKey={rescueCardInfo.isDemoKey}
       />
 
       <WalletModal

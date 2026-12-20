@@ -26,6 +26,7 @@ import type {
 import type { PullCordClient } from '@/lib/pullcord';
 import { signWalletTransaction, type ConnectedWallet } from '@/lib/wallet';
 import type { SavedVaultMeta } from '@/lib/device-keys';
+import { solvePowChallenge } from '@/lib/pow-client';
 
 export const DEFAULT_RPC_URL =
   process.env.NEXT_PUBLIC_RPC_URL ?? 'https://soroban-testnet.stellar.org';
@@ -61,11 +62,16 @@ export async function createUserVault(input: {
   dailyCap: string;
   delaySecs: number;
   allowlist: string[];
+  onStatus?: (message: string) => void;
 }): Promise<CreateVaultResponse> {
+  const { onStatus, ...payload } = input;
+  onStatus?.('Securing request…');
+  const pow = await solvePowChallenge();
+  onStatus?.('Creating your vault on Testnet…');
   const res = await fetch('/api/vault/create', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...payload, pow }),
   });
   const data = (await res.json()) as Partial<CreateVaultResponse> & {
     ok?: boolean;

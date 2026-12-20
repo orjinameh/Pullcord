@@ -82,6 +82,15 @@ export const relayArgSchema: z.ZodType<RelayArg> = z.lazy(() =>
   ]),
 );
 
+export const powSubmissionSchema = z
+  .object({
+    challenge: z.string().regex(/^[0-9a-f]{32}$/, 'invalid proof-of-work challenge'),
+    expiresAt: z.number().finite(),
+    signature: z.string().min(20).max(128),
+    nonce: z.string().min(1).max(64),
+  })
+  .strict();
+
 export const provisionRequestSchema = z
   .object({
     hotPublicKey: z
@@ -102,6 +111,7 @@ export const provisionRequestSchema = z
     dailyCap: amountSchema.optional(),
     delaySecs: z.number().int().min(10).max(86_400 * 365).optional(),
     initialSpend: amountSchema.optional(),
+    pow: powSubmissionSchema.optional(),
   })
   .strict();
 
@@ -150,6 +160,7 @@ export const createVaultRequestSchema = z
     dailyCap: amountSchema.optional(),
     delaySecs: z.number().int().min(10, 'Hold time must be at least 10 seconds').max(86_400 * 365).optional(),
     allowlist: z.array(accountOrContractAddress).max(16).optional(),
+    pow: powSubmissionSchema.optional(),
   })
   .strict();
 

@@ -1,20 +1,27 @@
-import { clientIpFromRequest, errorJsonResponse, strictLimiter } from '@/lib/server/http';
+import { clientIpFromRequest, errorJsonResponse } from '@/lib/server/http';
+import { verifyPowSubmission } from '@/lib/server/pow';
 import { provisionDemoSession } from '@/lib/server/provision';
+import {
+  checkDailySponsoredTxBudget,
+  checkRateLimit,
+  rateLimitResponse,
+} from '@/lib/server/rate-limit';
 import { provisionRequestSchema } from '@/lib/server/schemas';
+import { assertSponsorReady } from '@/lib/server/sponsor-guard';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
+  const blocked = await assertSponsorReady();
+  if (blocked) return blocked;
+
   const ip = clientIpFromRequest(req);
-  if (!strictLimiter.allow(ip)) {
-    return Response.json(
-      {
-        ok: false,
-        errorCode: 'RateLimited',
-        message: 'Rate limit exceeded for this IP. Try again shortly.',
-      },
-      { status: 429 },
+  const ipLimit = await checkRateLimit('demo-provision-ip', ip, 3600, 10);
+  if (!ipLimit.allowed) {
+    return rateLimitResponse(
+      'Hourly demo session limit reached for this network.',
+      ipLimit.retryAfterSecs,
     );
   }
 
@@ -51,8 +58,29 @@ export async function POST(req: Request) {
     );
   }
 
+  const { pow, ...provisionInput } = parsed.data;
+  const powCheck = verifyPowSubmission(pow);
+  if (!powCheck.ok) {
+    return Response.json(
+      {
+        ok: false,
+        errorCode: powCheck.errorCode,
+        message: powCheck.message,
+      },
+      { status: powCheck.status },
+    );
+  }
+
+  const daily = await checkDailySponsoredTxBudget();
+  if (!daily.allowed) {
+    return rateLimitResponse(
+      'Daily sponsored transaction limit reached on Testnet.',
+      daily.retryAfterSecs,
+    );
+  }
+
   try {
-    const session = await provisionDemoSession(parsed.data);
+    const session = await provisionDemoSession(provisionInput);
     return Response.json(session);
   } catch (error) {
     return errorJsonResponse(error);

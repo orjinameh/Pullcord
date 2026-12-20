@@ -5,6 +5,7 @@ import {
   isSponsorConfigured,
 } from '@/lib/server/config';
 import { clientIpFromRequest, generalLimiter } from '@/lib/server/http';
+import { checkSponsorBalance } from '@/lib/server/sponsor-guard';
 import { server as rpcServer } from '@/lib/server/stellar';
 
 export const runtime = 'nodejs';
@@ -39,11 +40,18 @@ export async function GET(req: Request) {
     );
   }
 
+  const configured = isSponsorConfigured();
+  const [protocolVersion, balance] = await Promise.all([
+    getProtocolVersion(),
+    checkSponsorBalance(),
+  ]);
+
   return Response.json({
     ok: true,
-    sponsorConfigured: isSponsorConfigured(),
+    sponsorConfigured: configured,
+    sponsorLow: balance.sponsorLow,
     network: 'testnet',
-    protocolVersion: await getProtocolVersion(),
+    protocolVersion,
     rpcUrl: RPC_URL,
     contractIds: {
       testUsdc: getTestUsdcContractId() ?? '',

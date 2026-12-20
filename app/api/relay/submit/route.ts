@@ -1,20 +1,26 @@
-import { clientIpFromRequest, errorJsonResponse, strictLimiter } from '@/lib/server/http';
+import { clientIpFromRequest, errorJsonResponse } from '@/lib/server/http';
+import {
+  checkDailySponsoredTxBudget,
+  checkRateLimit,
+  rateLimitResponse,
+} from '@/lib/server/rate-limit';
 import { relaySubmit } from '@/lib/server/relay';
 import { relaySubmitSchema } from '@/lib/server/schemas';
+import { assertSponsorReady } from '@/lib/server/sponsor-guard';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
+  const blocked = await assertSponsorReady();
+  if (blocked) return blocked;
+
   const ip = clientIpFromRequest(req);
-  if (!strictLimiter.allow(ip)) {
-    return Response.json(
-      {
-        ok: false,
-        errorCode: 'RateLimited',
-        message: 'Rate limit exceeded for this IP. Try again shortly.',
-      },
-      { status: 429 },
+  const ipLimit = await checkRateLimit('relay-submit-ip', ip, 60, 40);
+  if (!ipLimit.allowed) {
+    return rateLimitResponse(
+      'Rate limit exceeded for this network.',
+      ipLimit.retryAfterSecs,
     );
   }
 
@@ -45,6 +51,14 @@ export async function POST(req: Request) {
         })),
       },
       { status: 400 },
+    );
+  }
+
+  const daily = await checkDailySponsoredTxBudget();
+  if (!daily.allowed) {
+    return rateLimitResponse(
+      'Daily sponsored transaction limit reached on Testnet.',
+      daily.retryAfterSecs,
     );
   }
 
