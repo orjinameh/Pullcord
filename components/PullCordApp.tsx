@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react';
 import { useReducedMotionSafe } from '@/lib/use-reduced-motion-safe';
 import { Check, ChevronDown, Copy, FileCheck2, LogOut, Wallet } from 'lucide-react';
+import { LogoMark } from '@/components/illustrations';
 import { PullCordClient, type DemoSession } from '@/lib/pullcord';
 import { formatTokenAmount, computeRescueFingerprint } from '@/lib/pullcord/crypto';
 import { TESTNET_DEPLOYMENT } from '@/lib/deployments';
@@ -603,23 +604,7 @@ export function PullCordApp() {
             onClick={() => selectTab('home')}
             className="flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B4B7A] sm:min-h-0"
           >
-            <span
-              aria-hidden="true"
-              className="relative flex h-8 w-8 items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-white shadow-[0_3px_0_#0E1B33]"
-            >
-              <svg width="20" height="22" viewBox="0 0 20 22">
-                <path d="M10 1 L10 10" stroke="#FF5A47" strokeWidth="3.2" strokeLinecap="round" />
-                <path d="M10 1 L10 10" stroke="#0E1B33" strokeWidth="1.2" strokeDasharray="2 2" />
-                <rect x="6.5" y="9" width="7" height="3" rx="1.5" fill="#FFCC66" stroke="#0E1B33" strokeWidth="1.4" />
-                <path
-                  d="M5.5 12 Q10 10.5 14.5 12 L15.5 19.5 Q10 21 4.5 19.5 Z"
-                  fill="#FF5A47"
-                  stroke="#0E1B33"
-                  strokeWidth="1.6"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </span>
+            <LogoMark size={32} className="shrink-0" />
             <span className="font-display text-base font-extrabold tracking-tight text-[#0E1B33] sm:text-lg">
               PullCord
             </span>
@@ -760,7 +745,7 @@ export function PullCordApp() {
       </header>
 
       <main className="scene-perspective relative z-10 flex flex-1 flex-col overflow-x-clip">
-        <AnimatePresence mode="wait">
+        <AnimatePresence initial={false} mode="wait">
           <motion.section
             key={activeTab}
             id={`panel-${activeTab}`}

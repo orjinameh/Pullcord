@@ -24,18 +24,27 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'PullCord — Undo Button for Stolen Stellar Wallets',
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL ||
+      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://pullcord-bay.vercel.app'),
+  ),
+  title: 'PullCord — Undo button for stolen wallets.',
   description:
     'The freeze card and undo button for stolen Stellar wallets. Small spends pass instantly, large transfers wait in a holding lane, and a post-quantum ML-DSA-65 emergency cord sweeps funds to a Safe Haven.',
+  icons: {
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }],
+    apple: [{ url: '/apple-icon', sizes: '180x180', type: 'image/png' }],
+  },
   openGraph: {
-    title: 'PullCord — Undo Button for Stolen Stellar Wallets',
+    title: 'PullCord — Undo button for stolen wallets.',
     description:
       'Small spends pass instantly. Large transfers wait in a holding lane. Pull an ML-DSA-65 emergency cord to cancel, revoke, and sweep funds to a Safe Haven.',
     type: 'website',
+    siteName: 'PullCord',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'PullCord — Undo Button for Stolen Stellar Wallets',
+    title: 'PullCord — Undo button for stolen wallets.',
     description:
       'The freeze card and undo button for stolen Stellar wallets with native ML-DSA-65 rescue auth on Soroban.',
   },

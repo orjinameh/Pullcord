@@ -4,7 +4,15 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { useReducedMotionSafe } from '@/lib/use-reduced-motion-safe';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
-import { IsoBlock, IsoStage, Coin3D, Key3D, Cord3D, Lock3D, Shield3D } from '@/components/three-d';
+import {
+  CoinIllustration,
+  KeyIllustration,
+  PullCordIllustration,
+  SafeHavenIllustration,
+  ThiefIllustration,
+  VaultIllustration,
+  type VaultLampStatus,
+} from '@/components/illustrations';
 
 interface HomeTabProps {
   isActive: boolean;
@@ -56,13 +64,14 @@ export function HomeTab({ isActive, onProtect, onWatchDemo }: HomeTabProps) {
     let cancelled = false;
     const timers: number[] = [];
 
+    // Calm ~9s loop: idle -> thief offers key -> cord pulled -> lamp coral + key bounces off -> idle
     const runCycle = () => {
       if (cancelled) return;
       setPhase(0);
       timers.push(window.setTimeout(() => setPhase(1), 1100));
-      timers.push(window.setTimeout(() => setPhase(2), 2700));
+      timers.push(window.setTimeout(() => setPhase(2), 2800));
       timers.push(window.setTimeout(() => setPhase(3), 4300));
-      timers.push(window.setTimeout(() => setPhase(4), 6000));
+      timers.push(window.setTimeout(() => setPhase(4), 6300));
       timers.push(window.setTimeout(() => runCycle(), 9200));
     };
 
@@ -73,47 +82,20 @@ export function HomeTab({ isActive, onProtect, onWatchDemo }: HomeTabProps) {
     };
   }, [prefersReducedMotion, isActive]);
 
-  const displayPhase: StoryPhase = prefersReducedMotion ? 4 : phase;
-  const cordDropped = displayPhase >= 3;
-  const vaultClosed = displayPhase >= 3;
-  const coinsSlipping = displayPhase === 2;
-  const thiefActive = displayPhase >= 1 && displayPhase <= 2;
+  const displayPhase: StoryPhase = prefersReducedMotion ? 0 : phase;
+  const thiefOffers = displayPhase === 1 || displayPhase === 2;
+  const cordPulled = displayPhase >= 3;
+  const keyBounced = displayPhase >= 3;
+  const lampStatus: VaultLampStatus = cordPulled
+    ? 'frozen'
+    : thiefOffers
+      ? 'holding'
+      : 'protected';
+  const dialAngle = cordPulled ? 120 : thiefOffers ? 45 : 0;
 
   return (
-    <div className="relative mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 pt-5 pb-8 sm:gap-6 sm:px-6 sm:pt-6 lg:my-auto lg:gap-7">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div
-          className="anim-bob-slow absolute left-[3%] top-[10%] h-5 w-5 rotate-12 rounded-md border-2 border-[#0E1B33]/30 bg-[#52D9C7]/55"
-          style={{ animationDelay: '0s' }}
-        />
-        <div
-          className="anim-bob absolute right-[5%] top-[8%] h-4 w-4 -rotate-12 rounded-full border-2 border-[#0E1B33]/30 bg-[#FFCC66]/70"
-          style={{ animationDelay: '1.4s' }}
-        />
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          className="anim-bob-slow absolute bottom-[28%] left-[4%] hidden opacity-55 lg:block"
-          style={{ animationDelay: '2.1s' }}
-        >
-          <polygon
-            points="12,2 22,20 2,20"
-            fill="#FF8C7E"
-            stroke="#0E1B33"
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
-        </svg>
-        <div
-          className="anim-bob absolute right-[3%] top-[44%] hidden opacity-70 lg:block"
-          style={{ animationDelay: '1.8s' }}
-        >
-          <Coin3D size={22} hue="amber" spin={false} />
-        </div>
-      </div>
-
-      <div className="relative z-10 grid grid-cols-1 items-center gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-x-10 lg:gap-y-0">
+    <div className="relative mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 pt-5 pb-8 sm:gap-7 sm:px-6 sm:pt-6 lg:my-auto lg:gap-8">
+      <div className="relative z-10 grid grid-cols-1 items-center gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-x-10 lg:gap-y-0">
         <div className="order-1 flex max-w-lg flex-col items-center justify-self-center text-center lg:col-start-1 lg:row-start-1 lg:items-start lg:self-end lg:justify-self-start lg:text-left">
           <h1 className="font-display text-balance text-3xl font-extrabold leading-[1.06] tracking-tight text-[#0E1B33] sm:text-5xl lg:text-[56px]">
             Undo button for stolen wallets.
@@ -142,119 +124,102 @@ export function HomeTab({ isActive, onProtect, onWatchDemo }: HomeTabProps) {
           </button>
         </div>
 
-        <div className="order-2 relative flex w-full items-center justify-center py-2 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:py-0">
-          <IsoStage
-            isActive={isActive}
-            maxTilt={6}
-            designWidth={340}
-            designHeight={268}
-            maxScale={1.08}
-            label="Animated isometric PullCord vault where a hooded block thief slides a stolen key toward the glass door, the coral emergency cord drops, the vault slams shut, and escaping coins snap back inside."
-          >
-            <div className="relative flex h-[268px] w-[340px] items-end justify-center pb-8">
-              <div
-                aria-hidden="true"
-                className="absolute bottom-2 left-1/2 h-12 w-[276px] rounded-[24px] border-2 border-[#0E1B33] bg-[#DCE5F0]"
-                style={{
-                  transform: 'translateX(-50%) rotateX(62deg)',
-                  boxShadow: '0 8px 0 #8599B3',
-                }}
-              />
+        {/* Front-view vector hero composition: Thief + key on left, Vault center, braided PullCord top-right, floating coins */}
+        <div
+          role="img"
+          aria-label="Illustration of a masked burglar offering a stolen key to a round-door PullCord vault while the coral braided emergency cord pulls down, turns the status lamp coral, and bounces the key away."
+          className={[
+            'order-2 relative mx-auto flex w-full max-w-[460px] items-center justify-center px-2 py-2 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-w-[500px] lg:py-0',
+            !isActive ? 'tab-paused' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
+          <div className="relative flex w-full items-end justify-center gap-2 rounded-3xl border border-[#0E1B33]/10 bg-white/45 px-4 pb-5 pt-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-[2px] sm:gap-4 sm:px-6 sm:pb-6 sm:pt-8">
+            {/* Subtle soft ambient ground line */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-6 bottom-4 h-3 rounded-full bg-[#0E1B33]/[0.06]"
+            />
 
-              <motion.div
-                className="relative z-20 -mr-3 flex flex-col items-center pb-2"
-                animate={
-                  thiefActive
-                    ? { x: 18, y: -4 }
-                    : displayPhase >= 3
-                      ? { x: -10, y: 0 }
-                      : { x: 0, y: 0 }
-                }
-                transition={{ type: 'spring', stiffness: 160, damping: 16 }}
-              >
-                <IsoBlock width={42} height={38} depth={12} hue="ink" radius={11} showShadow={false}>
-                  <div className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-[#FF8C7E]" />
-                    <span className="h-2 w-2 rounded-full bg-[#FF8C7E]" />
-                  </div>
-                </IsoBlock>
-                <IsoBlock width={48} height={50} depth={14} hue="ink" radius={11} className="-mt-1" />
-                <motion.div
-                  className="pointer-events-none absolute -right-10 top-10 z-30"
-                  animate={
-                    thiefActive
-                      ? { x: 18, rotate: -6 }
-                      : displayPhase >= 3
-                        ? { x: -6, rotate: 24, y: 10 }
-                        : { x: 0, rotate: 0 }
-                  }
-                  transition={{ type: 'spring', stiffness: 180, damping: 15 }}
-                >
-                  <Key3D size={50} hue="coral" snapped={displayPhase >= 3} />
-                </motion.div>
-              </motion.div>
+            {/* Floating coins accent */}
+            <motion.div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-[34%] top-4 z-10 hidden sm:block"
+              animate={
+                prefersReducedMotion
+                  ? { y: 0, opacity: 1 }
+                  : thiefOffers
+                    ? { x: 18, y: -4, opacity: 1 }
+                    : cordPulled
+                      ? { x: 4, y: -10, opacity: 0.45 }
+                      : { x: 0, y: 0, opacity: 0.9 }
+              }
+              transition={{ type: 'spring', stiffness: 180, damping: 18 }}
+            >
+              <CoinIllustration size={30} spin={!prefersReducedMotion && isActive} />
+            </motion.div>
 
-              <div className="relative z-10 flex flex-col items-center">
-                <div className="absolute -right-6 -top-12 z-30">
-                  <Cord3D length={54} pulled={cordDropped} draggable={false} label="Decorative emergency cord" />
-                </div>
-
-                <div className={vaultClosed ? '' : 'anim-bob-slow'}>
-                  <IsoBlock
-                    width={162}
-                    height={148}
-                    depth={26}
-                    hue={vaultClosed ? 'teal' : 'vault'}
-                    radius={18}
-                  >
-                    <div
-                      className="relative flex h-[112px] w-[124px] items-center justify-center overflow-hidden rounded-2xl border-2 border-[#0E1B33]"
-                      style={{
-                        background:
-                          'linear-gradient(145deg, rgba(255,255,255,0.45) 0%, rgba(238,243,248,0.85) 100%)',
-                        boxShadow: 'inset 0 6px 14px rgba(14,27,51,0.18)',
-                      }}
-                    >
-                      <motion.div
-                        className="flex items-center justify-center gap-1"
-                        animate={
-                          coinsSlipping
-                            ? { x: -24, y: 6, rotate: -8 }
-                            : { x: 0, y: 0, rotate: 0 }
-                        }
-                        transition={{ type: 'spring', stiffness: 260, damping: 17 }}
-                      >
-                        <Coin3D size={36} hue="amber" spin={false} />
-                        <Coin3D size={32} hue="amber" spin={false} />
-                      </motion.div>
-
-                      <motion.div
-                        aria-hidden="true"
-                        className="absolute inset-0 flex items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-[#3B4B7A]"
-                        animate={vaultClosed ? { y: '0%', opacity: 1 } : { y: '-102%', opacity: 0.96 }}
-                        transition={{ type: 'spring', stiffness: 310, damping: 24 }}
-                      >
-                        <Lock3D size={48} hue="amber" locked={vaultClosed} />
-                      </motion.div>
-                    </div>
-                  </IsoBlock>
-                </div>
+            {/* Left: Thief bust offering key */}
+            <motion.div
+              className="relative z-10 flex shrink-0 flex-col items-center"
+              animate={
+                prefersReducedMotion
+                  ? { x: 0 }
+                  : thiefOffers
+                    ? { x: 10 }
+                    : keyBounced
+                      ? { x: -8 }
+                      : { x: 0 }
+              }
+              transition={{ type: 'spring', stiffness: 150, damping: 18 }}
+            >
+              <div className={!prefersReducedMotion && isActive ? 'anim-bob-slow' : ''}>
+                <ThiefIllustration className="h-auto w-[92px] sm:w-[118px]" />
               </div>
 
+              {/* Key held toward the vault, snapping & bouncing off when cord pulls */}
               <motion.div
                 aria-hidden="true"
-                className="pointer-events-none absolute left-[84px] top-[92px] z-30"
+                className="pointer-events-none absolute -right-7 top-[46%] z-20 sm:-right-9"
                 animate={
-                  coinsSlipping
-                    ? { x: -46, y: -12, scale: 1, opacity: 1 }
-                    : { x: 18, y: 0, scale: 0.65, opacity: 0 }
+                  prefersReducedMotion
+                    ? { x: 0, rotate: 0, opacity: 1 }
+                    : thiefOffers
+                      ? { x: 14, y: -2, rotate: -6, opacity: 1 }
+                      : keyBounced
+                        ? { x: -16, y: 14, rotate: -28, opacity: 0.95 }
+                        : { x: 0, y: 0, rotate: 0, opacity: 1 }
                 }
-                transition={{ type: 'spring', stiffness: 260, damping: 16 }}
+                transition={{ type: 'spring', stiffness: 190, damping: 15 }}
               >
-                <Coin3D size={28} hue="amber" spin={false} />
+                <KeyIllustration snapped={keyBounced} size={52} className="w-[46px] sm:w-[58px]" />
               </motion.div>
+            </motion.div>
+
+            {/* Center: Round-door Vault + subtle coins tucked beneath */}
+            <div className="relative z-10 flex shrink-0 flex-col items-center">
+              <VaultIllustration
+                status={lampStatus}
+                dialAngle={dialAngle}
+                className="h-auto w-[142px] sm:w-[178px]"
+              />
+              {/* Two crisp coins beside base */}
+              <div className="pointer-events-none absolute -left-3 bottom-1 flex -space-x-2">
+                <CoinIllustration size={26} />
+                <CoinIllustration size={22} />
+              </div>
             </div>
-          </IsoStage>
+
+            {/* Right: Braided PullCord hanging from top-right bracket with full whitespace */}
+            <div className="relative z-20 flex shrink-0 flex-col items-center self-start pt-1">
+              <PullCordIllustration
+                pulled={cordPulled}
+                idleSway={!prefersReducedMotion && isActive}
+                className="h-[138px] w-auto sm:h-[172px]"
+              />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -268,26 +233,26 @@ export function HomeTab({ isActive, onProtect, onWatchDemo }: HomeTabProps) {
               aria-pressed={active}
               onClick={() => setSelectedLane(lane.id)}
               onMouseEnter={() => setSelectedLane(lane.id)}
-              animate={prefersReducedMotion ? undefined : { y: active ? -5 : 0 }}
+              animate={prefersReducedMotion ? undefined : { y: active ? -4 : 0 }}
               transition={{ type: 'spring', stiffness: 280, damping: 22 }}
               className={`flex flex-col items-start rounded-2xl border-2 border-[#0E1B33] p-3.5 text-left transition-shadow focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#3B4B7A]/35 ${
                 active
-                  ? 'bg-white shadow-[0_7px_0_#0E1B33]'
+                  ? 'bg-white shadow-[0_6px_0_#0E1B33]'
                   : 'bg-white/75 shadow-[0_3px_0_#0E1B33]'
               }`}
             >
-              <div className="flex w-full items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+              <span className="flex w-full items-center justify-between gap-2">
+                <span className="flex items-center gap-2">
                   <span className={`h-3 w-3 shrink-0 rounded-full border-2 border-[#0E1B33] ${lane.accent}`} />
                   <span className="font-display text-base font-bold text-[#0E1B33]">
                     {lane.title}
                   </span>
-                </div>
-                {lane.id === 'cord' && <Shield3D size={22} hue="coral" />}
-              </div>
-              <p className="mt-1.5 text-xs leading-snug text-[#0E1B33]/75">
+                </span>
+                {lane.id === 'cord' && <SafeHavenIllustration size={22} />}
+              </span>
+              <span className="mt-1.5 block text-xs leading-snug text-[#0E1B33]/75">
                 {active ? lane.detail : lane.tag}
-              </p>
+              </span>
             </motion.button>
           );
         })}

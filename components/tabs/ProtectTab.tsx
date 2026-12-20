@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   Wallet,
 } from 'lucide-react';
-import { IsoBlock, IsoStage, Lock3D, Shield3D } from '@/components/three-d';
+import { VaultIllustration, type VaultLampStatus } from '@/components/illustrations';
 import {
   ProtectDashboard,
   type DashboardTxEntry,
@@ -491,15 +491,18 @@ export function ProtectTab({
     wallet && vaultState ? vaultState.balances[wallet.address] ?? '0' : null;
 
   const sceneFrozen = Boolean(dashboardLiveState?.status.frozen || vaultState?.status.frozen);
-  const sceneHue = sceneFrozen
-    ? 'teal'
-    : step === 'dashboard'
-      ? 'vault'
-      : step === 'deposit'
-        ? 'teal'
-        : step === 'create'
-          ? 'amber'
-          : 'slate';
+  const sceneHasPending = Boolean(
+    dashboardLiveState?.pending.some((p) => !p.cancelled && !p.settled) ||
+      vaultState?.pending.some((p) => !p.cancelled && !p.settled),
+  );
+  const vaultLamp: VaultLampStatus = sceneFrozen
+    ? 'frozen'
+    : sceneHasPending || pendingRescue
+      ? 'holding'
+      : step === 'dashboard' || (step === 'deposit' && depositTx)
+        ? 'protected'
+        : 'empty';
+  const vaultDialAngle = sceneFrozen ? 135 : sceneHasPending ? 60 : step === 'dashboard' ? 20 : 0;
   const sceneTitle = sceneFrozen
     ? 'Vault frozen'
     : pendingRescue
@@ -509,8 +512,10 @@ export function ProtectTab({
         : step === 'create'
           ? 'Configure vault'
           : step === 'deposit'
-            ? 'Ready for deposit'
-            : 'Vault active';
+            ? depositTx
+              ? 'Vault funded'
+              : 'Ready for deposit'
+            : 'Vault protected';
 
   return (
     <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-start gap-5 px-4 pt-5 pb-8 sm:gap-6 sm:px-6 lg:my-auto lg:grid-cols-12 lg:gap-8 lg:py-6">
@@ -538,42 +543,22 @@ export function ProtectTab({
           )}
         </div>
 
-        {/* Mobile/tablet reactive 3D scene above the stepper */}
-        <div className="flex w-full items-center justify-center lg:hidden">
-          <IsoStage
-            isActive={isActive}
-            maxTilt={5}
-            designWidth={240}
-            designHeight={225}
-            maxScale={0.82}
-            label="Reactive isometric PullCord vault shield showing the current setup step and lock status."
-          >
-            <div className="relative flex flex-col items-center">
-              <IsoBlock width={196} height={178} depth={30} hue={sceneHue} radius={22}>
-                <div className="flex flex-col items-center gap-2 text-center">
-                  {pendingRescue ? (
-                    <KeyRound className="h-12 w-12 text-white" aria-hidden="true" />
-                  ) : sceneFrozen ? (
-                    <Shield3D size={56} hue="teal" checked />
-                  ) : step === 'dashboard' ? (
-                    <ShieldCheck className="h-12 w-12 text-white" aria-hidden="true" />
-                  ) : step === 'deposit' ? (
-                    <Coins className="h-12 w-12 text-white" aria-hidden="true" />
-                  ) : (
-                    <Lock3D size={52} hue="amber" locked={Boolean(wallet)} />
-                  )}
-                  <span className="font-display text-sm font-extrabold text-white">
-                    {sceneTitle}
-                  </span>
-                  {activeVault && (
-                    <span className="font-mono text-[10px] text-white/80">
-                      {shortenAddress(activeVault.vaultId, 6, 4)}
-                    </span>
-                  )}
-                </div>
-              </IsoBlock>
-            </div>
-          </IsoStage>
+        {/* Mobile/tablet front-view Vault scene above the stepper */}
+        <div className="flex w-full flex-col items-center justify-center gap-1.5 py-2 lg:hidden">
+          <div className={isActive ? 'anim-bob-slow' : ''}>
+            <VaultIllustration
+              status={vaultLamp}
+              dialAngle={vaultDialAngle}
+              size={148}
+              label={`PullCord vault status: ${sceneTitle}`}
+            />
+          </div>
+          <span className="font-display text-sm font-bold text-[#0E1B33]">{sceneTitle}</span>
+          {activeVault && (
+            <span className="font-mono text-[11px] text-[#0E1B33]/65">
+              {shortenAddress(activeVault.vaultId, 6, 4)}
+            </span>
+          )}
         </div>
 
         {/* Stepper */}
@@ -1135,43 +1120,26 @@ export function ProtectTab({
         </div>
       </div>
 
-      {/* Reactive 3D Scene */}
-      <div className="hidden items-center justify-center lg:sticky lg:top-24 lg:col-span-4 lg:flex">
-        <IsoStage
-          isActive={isActive}
-          maxTilt={5}
-          designWidth={240}
-          designHeight={240}
-          maxScale={1.08}
-          label="Reactive isometric PullCord vault shield showing the current setup step and lock status."
-          className="w-full"
-        >
-          <div className="relative flex flex-col items-center">
-            <IsoBlock width={196} height={178} depth={30} hue={sceneHue} radius={22}>
-              <div className="flex flex-col items-center gap-2 text-center">
-                {pendingRescue ? (
-                  <KeyRound className="h-12 w-12 text-white" aria-hidden="true" />
-                ) : sceneFrozen ? (
-                  <Shield3D size={56} hue="teal" checked />
-                ) : step === 'dashboard' ? (
-                  <ShieldCheck className="h-12 w-12 text-white" aria-hidden="true" />
-                ) : step === 'deposit' ? (
-                  <Coins className="h-12 w-12 text-white" aria-hidden="true" />
-                ) : (
-                  <Lock3D size={52} hue="amber" locked={Boolean(wallet)} />
-                )}
-                <span className="font-display text-sm font-extrabold text-white">
-                  {sceneTitle}
-                </span>
-                {activeVault && (
-                  <span className="font-mono text-[10px] text-white/80">
-                    {shortenAddress(activeVault.vaultId, 6, 4)}
-                  </span>
-                )}
-              </div>
-            </IsoBlock>
+      {/* Desktop front-view Vault scene */}
+      <div className="hidden flex-col items-center justify-center gap-2.5 lg:sticky lg:top-24 lg:col-span-4 lg:flex">
+        <div className="flex w-full flex-col items-center rounded-3xl border border-[#0E1B33]/10 bg-white/55 px-6 py-8 shadow-[0_4px_18px_rgba(14,27,51,0.05)]">
+          <div className={isActive ? 'anim-bob-slow' : ''}>
+            <VaultIllustration
+              status={vaultLamp}
+              dialAngle={vaultDialAngle}
+              size={220}
+              label={`PullCord vault status: ${sceneTitle}`}
+            />
           </div>
-        </IsoStage>
+          <span className="mt-3 font-display text-base font-extrabold text-[#0E1B33]">
+            {sceneTitle}
+          </span>
+          {activeVault && (
+            <span className="mt-0.5 font-mono text-[11px] text-[#0E1B33]/65">
+              {shortenAddress(activeVault.vaultId, 6, 4)}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -289,6 +289,48 @@ body {
   animation: touchSway 7.5s ease-in-out infinite;
 }
 
+@keyframes cordSway {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes coinScaleX {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.1);
+  }
+}
+
+@keyframes shieldPulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.035);
+  }
+}
+
+.anim-cord-sway {
+  animation: cordSway 5.5s ease-in-out infinite;
+}
+
+.anim-coin-scale-x {
+  animation: coinScaleX 2.8s ease-in-out infinite;
+}
+
+.anim-shield-pulse {
+  animation: shieldPulse 3.6s ease-in-out infinite;
+}
+
 .tab-paused *,
 .tab-paused *::before,
 .tab-paused *::after {
@@ -313,7 +355,10 @@ body {
   .anim-coin-spin,
   .anim-sweep,
   .anim-cord-shimmer,
-  .anim-touch-sway {
+  .anim-touch-sway,
+  .anim-cord-sway,
+  .anim-coin-scale-x,
+  .anim-shield-pulse {
     animation: none !important;
   }
   * {

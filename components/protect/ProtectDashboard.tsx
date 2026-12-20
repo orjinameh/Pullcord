@@ -17,7 +17,7 @@ import {
   ShieldCheck,
   Upload,
 } from 'lucide-react';
-import { Cord3D } from '@/components/three-d';
+import { DraggablePullCord } from '@/components/illustrations';
 import type { PullCordClient } from '@/lib/pullcord';
 import { explorerContractUrl, explorerTxUrl, formatTokenAmount, parseTokenAmount } from '@/lib/pullcord/crypto';
 import type { HotKeypair, RescueKeypair, VaultState } from '@/lib/pullcord/types';
@@ -77,7 +77,7 @@ export function ProtectDashboard({
   const [liveState, setLiveState] = useState<VaultState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [nowSec, setNowSec] = useState<number>(() => Math.floor(Date.now() / 1000));
+  const [nowSec, setNowSec] = useState<number>(0);
 
   const [deviceKey, setDeviceKey] = useState<HotKeypair | null>(null);
   const [deviceKeyChecked, setDeviceKeyChecked] = useState(false);
@@ -162,10 +162,16 @@ export function ProtectDashboard({
 
   useEffect(() => {
     if (!isActive) return;
+    const rafId = window.requestAnimationFrame(() => {
+      setNowSec(Math.floor(Date.now() / 1000));
+    });
     const id = window.setInterval(() => {
       setNowSec(Math.floor(Date.now() / 1000));
     }, 1000);
-    return () => window.clearInterval(id);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearInterval(id);
+    };
   }, [isActive]);
 
   const activePending = useMemo(
@@ -744,8 +750,8 @@ export function ProtectDashboard({
 
                   {/* Mobile draggable cord */}
                   <div className="flex justify-center pt-2 sm:hidden">
-                    <Cord3D
-                      length={46}
+                    <DraggablePullCord
+                      height={146}
                       draggable={canPullCord}
                       pulled={isFrozen}
                       pending={cordBusy}
@@ -760,8 +766,8 @@ export function ProtectDashboard({
             </div>
 
             <div className="hidden shrink-0 flex-col items-center pt-1 sm:flex">
-              <Cord3D
-                length={56}
+              <DraggablePullCord
+                height={172}
                 draggable={canPullCord}
                 pulled={isFrozen}
                 pending={cordBusy}
