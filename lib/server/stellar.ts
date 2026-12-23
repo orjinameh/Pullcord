@@ -628,8 +628,10 @@ export async function getVaultState(contractId: string, addresses: string[] = []
     cancelled: boolean;
     settled: boolean;
   }> = [];
-  const maxId = Math.min(status.nextPendingId - 1, 30);
-  for (let id = 1; id <= maxId; id++) {
+  // Read up to 200 queued transfers, a few at a time. Unfreezing needs to see every one,
+  // and the client refuses to unfreeze if any id is missing from this list.
+  const maxId = Math.min(status.nextPendingId - 1, 200);
+  const readPending = async (id: number) => {
     try {
       const raw = await readContractWithAccount<Record<string, unknown> | null>(
         account,
@@ -637,8 +639,8 @@ export async function getVaultState(contractId: string, addresses: string[] = []
         'get_pending',
         [nativeToScVal(BigInt(id), { type: 'u64' })],
       );
-      if (!raw || typeof raw !== 'object') continue;
-      pending.push({
+      if (!raw || typeof raw !== 'object') return null;
+      return {
         id: Number(pick(raw, ['id'])),
         to: String(pick(raw, ['to'])),
         amount: String(pick(raw, ['amount'])),
@@ -646,9 +648,16 @@ export async function getVaultState(contractId: string, addresses: string[] = []
         executeAfter: Number(pick(raw, ['execute_after', 'executeAfter'])),
         cancelled: Boolean(pick(raw, ['cancelled'])),
         settled: Boolean(pick(raw, ['settled'])),
-      });
+      };
     } catch {
       // Skip unreadable pending entries.
+      return null;
+    }
+  };
+  for (let start = 1; start <= maxId; start += 8) {
+    const ids = Array.from({ length: Math.min(8, maxId - start + 1) }, (_, i) => start + i);
+    for (const entry of await Promise.all(ids.map(readPending))) {
+      if (entry) pending.push(entry);
     }
   }
 

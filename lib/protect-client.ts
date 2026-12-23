@@ -12,6 +12,7 @@ import {
   bytesToHex,
   explorerTxUrl,
   formatTokenAmount,
+  generateHotKeypair,
   parseTokenAmount,
   signHotAction,
   signRescueAction,
@@ -25,7 +26,8 @@ import type {
 } from '@/lib/pullcord/types';
 import type { PullCordClient } from '@/lib/pullcord';
 import { signWalletTransaction, type ConnectedWallet } from '@/lib/wallet';
-import type { SavedVaultMeta } from '@/lib/device-keys';
+import { saveDeviceKey, type SavedVaultMeta } from '@/lib/device-keys';
+import { planUnfreeze } from '@/lib/unfreeze-plan';
 import { solvePowChallenge } from '@/lib/pow-client';
 
 export const DEFAULT_RPC_URL =
@@ -391,5 +393,130 @@ export async function pullVaultCord(params: {
     ...proof,
     sweptAmountRaw: sweptBefore,
     safeRecipient: params.safeRecipient,
+  };
+}
+
+export interface UnfreezeResult {
+  txHash?: string;
+  ledger?: number | null;
+  explorerUrl?: string;
+  hotKeypair: HotKeypair;
+  cancelled: Array<{ id: number; txHash?: string; ledger?: number | null; explorerUrl?: string }>;
+}
+
+/**
+ * Unfreezes a vault after the cord was pulled:
+ *  1. cancels every queued transfer that is still open (one rescue signature each),
+ *  2. creates a new device key and saves it in this browser,
+ *  3. rotates the hot key with `unfreeze = true`, signed by the rescue key.
+ *
+ * Safe to run again if it stops half-way: it re-reads the chain and only does what is left.
+ */
+export async function unfreezeVault(params: {
+  client: PullCordClient;
+  vault: SavedVaultMeta;
+  rescueKeypair: RescueKeypair;
+  leftoverRecipient: string;
+  onStatus?: (message: string) => void;
+  onCancelled?: (entry: UnfreezeResult['cancelled'][number]) => void;
+}): Promise<UnfreezeResult> {
+  const { client, vault, rescueKeypair, leftoverRecipient, onStatus, onCancelled } = params;
+  const read = () => client.getLiveState(vault.vaultId, [vault.vaultId]);
+
+  onStatus?.('Checking the vault…');
+  let live = await read();
+  if (!live.status.frozen) throw new Error('This vault is not frozen.');
+  const plan = planUnfreeze(live.status.nextPendingId, live.pending);
+  if (!plan.ok) throw new Error(plan.reason);
+
+  const cancelled: UnfreezeResult['cancelled'] = [];
+  for (let i = 0; i < plan.cancelIds.length; i++) {
+    const id = plan.cancelIds[i];
+    onStatus?.(`Cancelling queued transfer #${id} (${i + 1} of ${plan.cancelIds.length})…`);
+    // pull_cord keeps the vault frozen, so nothing can settle while we work through the list.
+    const proof = await pullVaultCord({
+      client,
+      vault,
+      rescueKeypair,
+      safeRecipient: leftoverRecipient,
+      cancelId: id,
+    });
+    const entry = {
+      id,
+      txHash: proof.txHash ?? undefined,
+      ledger: proof.ledger ?? null,
+      explorerUrl: proof.explorerUrl ?? undefined,
+    };
+    cancelled.push(entry);
+    onCancelled?.(entry);
+  }
+
+  live = await read();
+  const after = planUnfreeze(live.status.nextPendingId, live.pending);
+  if (!after.ok) throw new Error(after.reason);
+  if (after.cancelIds.length > 0) {
+    throw new Error('Some queued transfers are still open. Run unfreeze again to cancel them.');
+  }
+
+  onStatus?.('Creating a new device key…');
+  const hotKeypair = generateHotKeypair();
+  // Save before submitting: the old key is being retired either way, and this way
+  // the new key cannot be lost if the confirmation is slow.
+  await saveDeviceKey(vault.vaultId, hotKeypair);
+
+  const nonce = live.status.rescueNonce;
+  const sig = signRescueAction(
+    {
+      action: 'ROTATE_KEY',
+      networkPassphrase: DEFAULT_NETWORK_PASSPHRASE,
+      contractId: vault.vaultId,
+      newHotKey: hotKeypair.rawPublicKeyHex,
+      unfreeze: true,
+      nonce,
+    },
+    rescueKeypair,
+  );
+
+  onStatus?.('Unfreezing on Testnet…');
+  let proof: (TxProof & { message?: string }) | null = null;
+  let failure = 'Could not unfreeze the vault.';
+  try {
+    const res = await fetch('/api/relay/submit', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        sessionToken: vault.relayToken,
+        contractId: vault.vaultId,
+        fn: 'rotate_hot_key',
+        args: [
+          { type: 'bytesN', size: 32, value: hotKeypair.rawPublicKeyHex },
+          { type: 'bool', value: true },
+          relayArgU64(nonce),
+          relayArgBytesN(3309, sig),
+        ],
+      }),
+    });
+    const body = (await res.json()) as TxProof & { message?: string };
+    if (res.ok && body.ok) proof = body;
+    else failure = body.message || body.errorMessage || body.errorCode || failure;
+  } catch (err) {
+    failure = err instanceof Error ? err.message : failure;
+  }
+
+  if (!proof) {
+    // The request may have timed out after the transaction landed. Trust the chain.
+    const check = await read();
+    const rotated =
+      !check.status.frozen &&
+      check.status.hotKey.toLowerCase() === hotKeypair.rawPublicKeyHex.toLowerCase();
+    if (!rotated) throw new Error(failure);
+  }
+
+  return {
+    txHash: proof?.txHash ?? undefined,
+    ledger: proof?.ledger ?? null,
+    explorerUrl: proof?.explorerUrl ?? undefined,
+    hotKeypair,
+    cancelled,
   };
 }

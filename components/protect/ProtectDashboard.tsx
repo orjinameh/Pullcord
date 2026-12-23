@@ -31,6 +31,8 @@ import {
   type SavedVaultMeta,
 } from '@/lib/device-keys';
 import { DEFAULT_EXPLORER_URL, pullVaultCord, sendFromVault } from '@/lib/protect-client';
+import type { UnfreezeResult } from '@/lib/protect-client';
+import { UnfreezeCard } from '@/components/protect/UnfreezeCard';
 import type { StoredReceipt } from '@/lib/receipts';
 import { shortenAddress } from '@/lib/wallet';
 
@@ -377,8 +379,68 @@ export function ProtectDashboard({
 
   const canPullCord = Boolean(rescueKeyInMemory) && !isFrozen && !cordBusy;
 
+  const handleCancelledForUnfreeze = (entry: { id: number; txHash?: string; ledger?: number | null; explorerUrl?: string }) => {
+    if (!entry.txHash) return;
+    const url = entry.explorerUrl || explorerTxUrl(DEFAULT_EXPLORER_URL, entry.txHash);
+    appendTx({ id: entry.txHash, label: `Cancelled queued transfer #${entry.id}`, txHash: entry.txHash, explorerUrl: url });
+    onReceipt?.({
+      id: `protect:${entry.txHash}`,
+      source: 'protect',
+      vaultId: vault.vaultId,
+      title: `Cancelled queued transfer #${entry.id}`,
+      status: 'confirmed',
+      txHash: entry.txHash,
+      ledger: entry.ledger ?? null,
+      explorerUrl: url,
+      timestamp: new Date().toISOString(),
+    });
+  };
+
+  const handleUnfrozen = (result: UnfreezeResult) => {
+    setDeviceKey(result.hotKeypair);
+    setDeviceKeyError(null);
+    setCordPulledResult(null);
+    setRescueKeyInMemory(null);
+    setRescueFileName(null);
+    setRescueError(null);
+    setSelectedCancelId('auto');
+    if (result.txHash) {
+      const url = result.explorerUrl || explorerTxUrl(DEFAULT_EXPLORER_URL, result.txHash);
+      appendTx({
+        id: result.txHash,
+        label: 'Vault unfrozen with a new device key',
+        txHash: result.txHash,
+        explorerUrl: url,
+      });
+      onReceipt?.({
+        id: `protect:${result.txHash}`,
+        source: 'protect',
+        vaultId: vault.vaultId,
+        title: 'Vault unfrozen',
+        subtitle: 'Device key rotated by the rescue key',
+        status: 'confirmed',
+        txHash: result.txHash,
+        ledger: result.ledger ?? null,
+        explorerUrl: url,
+        timestamp: new Date().toISOString(),
+      });
+    }
+    void fetchLive();
+  };
+
   return (
     <div className="space-y-4">
+      {isFrozen && liveState && (
+        <UnfreezeCard
+          client={client}
+          vault={vault}
+          walletAddress={walletAddress}
+          liveState={liveState}
+          onCancelled={handleCancelledForUnfreeze}
+          onUnfrozen={handleUnfrozen}
+        />
+      )}
+
       <div className="rounded-2xl border-2 border-[#0E1B33] bg-white p-4 shadow-[0_5px_0_#0E1B33]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0E1B33]/10 pb-3">
           <div>
