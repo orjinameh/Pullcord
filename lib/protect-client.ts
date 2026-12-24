@@ -567,3 +567,78 @@ export async function unfreezeVault(params: {
     cancelled,
   };
 }
+
+/**
+ * Swaps the device key of an active vault with a rescue-signed `rotate_hot_key`, without freezing or
+ * sweeping it. Queued transfers survive a rotation, so it refuses while any are waiting.
+ */
+export async function replaceDeviceKey(params: {
+  client: PullCordClient;
+  vault: SavedVaultMeta;
+  rescueKeypair: RescueKeypair;
+}): Promise<{ hotKeypair: HotKeypair; txHash?: string; ledger?: number | null; explorerUrl?: string }> {
+  const { client, vault, rescueKeypair } = params;
+  const read = () => client.getLiveState(vault.vaultId, [vault.vaultId]);
+
+  const live = await read();
+  if (live.status.frozen) throw new Error('This vault is frozen. Use the unfreeze card instead.');
+  if (live.pending.some((p) => !p.cancelled && !p.settled)) {
+    throw new Error('Transfers are waiting in the holding lane. If you did not queue them, pull the cord.');
+  }
+
+  const hotKeypair = generateHotKeypair();
+  const nonce = live.status.rescueNonce;
+  const sig = signRescueAction(
+    {
+      action: 'ROTATE_KEY',
+      networkPassphrase: DEFAULT_NETWORK_PASSPHRASE,
+      contractId: vault.vaultId,
+      newHotKey: hotKeypair.rawPublicKeyHex,
+      unfreeze: true,
+      nonce,
+    },
+    rescueKeypair,
+  );
+
+  let proof: (TxProof & { message?: string }) | null = null;
+  let failure = 'Could not replace the device key.';
+  try {
+    const res = await fetch('/api/relay/submit', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        sessionToken: vault.relayToken,
+        contractId: vault.vaultId,
+        fn: 'rotate_hot_key',
+        args: [
+          { type: 'bytesN', size: 32, value: hotKeypair.rawPublicKeyHex },
+          { type: 'bool', value: true },
+          relayArgU64(nonce),
+          relayArgBytesN(3309, sig),
+        ],
+      }),
+    });
+    const body = (await res.json()) as TxProof & { message?: string };
+    if (res.ok && body.ok) proof = body;
+    else failure = body.message || body.errorMessage || body.errorCode || failure;
+  } catch (err) {
+    failure = err instanceof Error ? err.message : failure;
+  }
+
+  if (!proof) {
+    // The request may have timed out after the transaction landed. Trust the chain.
+    const check = await read();
+    if (check.status.hotKey.toLowerCase() !== hotKeypair.rawPublicKeyHex.toLowerCase()) {
+      throw new Error(failure);
+    }
+  }
+
+  // Saved only once the vault has accepted it, so a failed attempt leaves the old key in place.
+  await saveDeviceKey(vault.vaultId, hotKeypair);
+  return {
+    hotKeypair,
+    txHash: proof?.txHash ?? undefined,
+    ledger: proof?.ledger ?? null,
+    explorerUrl: proof?.explorerUrl ?? undefined,
+  };
+}

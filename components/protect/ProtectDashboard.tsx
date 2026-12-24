@@ -31,6 +31,7 @@ import {
   type SavedVaultMeta,
 } from '@/lib/device-keys';
 import { DEFAULT_EXPLORER_URL, pullVaultCord, isAllowlisted,
+  replaceDeviceKey,
   sendFromVault, settleTransfer } from '@/lib/protect-client';
 import type { UnfreezeResult } from '@/lib/protect-client';
 import { AlertsCard } from '@/components/protect/AlertsCard';
@@ -108,6 +109,10 @@ export function ProtectDashboard({
   const [txHistory, setTxHistory] = useState<DashboardTxEntry[]>(initialTxEntries);
   const [vaultCopied, setVaultCopied] = useState(false);
   const deviceFileInputRef = useRef<HTMLInputElement>(null);
+  const replaceFileInputRef = useRef<HTMLInputElement>(null);
+  const [deviceKeyOpen, setDeviceKeyOpen] = useState(false);
+  const [replaceBusy, setReplaceBusy] = useState(false);
+  const [replaceDone, setReplaceDone] = useState(false);
   const rescueFileInputRef = useRef<HTMLInputElement>(null);
 
   const appendTx = useCallback((entry: DashboardTxEntry) => {
@@ -134,6 +139,7 @@ export function ProtectDashboard({
       if (!active) return;
       setDeviceKey(loaded);
       setDeviceKeyChecked(true);
+      if (!loaded) setDeviceKeyOpen(true);
     });
     return () => {
       active = false;
@@ -243,6 +249,42 @@ export function ProtectDashboard({
       setDeviceKeyError(err instanceof Error ? err.message : 'Could not import device key.');
     } finally {
       e.target.value = '';
+    }
+  };
+
+  const handleReplaceDeviceKey = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setReplaceBusy(true);
+    setReplaceDone(false);
+    setDeviceKeyError(null);
+    try {
+      const rescueKeypair = parseRescueKeyFile(await file.text(), vault.vaultId);
+      const result = await replaceDeviceKey({ client, vault, rescueKeypair });
+      setDeviceKey(result.hotKeypair);
+      setReplaceDone(true);
+      if (result.txHash) {
+        const url = result.explorerUrl || explorerTxUrl(DEFAULT_EXPLORER_URL, result.txHash);
+        appendTx({ id: result.txHash, label: 'Device key replaced', txHash: result.txHash, explorerUrl: url });
+        onReceipt?.({
+          id: `protect:${result.txHash}`,
+          source: 'protect',
+          vaultId: vault.vaultId,
+          title: 'Device key replaced',
+          subtitle: 'Rotated by the rescue key',
+          status: 'confirmed',
+          txHash: result.txHash,
+          ledger: result.ledger ?? null,
+          explorerUrl: url,
+          timestamp: new Date().toISOString(),
+        });
+      }
+      void fetchLive();
+    } catch (err) {
+      setDeviceKeyError(err instanceof Error ? err.message : 'Could not replace the device key.');
+    } finally {
+      setReplaceBusy(false);
     }
   };
 
@@ -489,8 +531,6 @@ export function ProtectDashboard({
         />
       )}
 
-      {vault.relayToken && <AlertsCard relayToken={vault.relayToken} />}
-
       <div className="rounded-2xl border-2 border-[#0E1B33] bg-white p-4 shadow-[0_5px_0_#0E1B33]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0E1B33]/10 pb-3">
           <div>
@@ -651,57 +691,6 @@ export function ProtectDashboard({
               );
             })}
           </div>
-        )}
-      </div>
-
-      {/* Device key bar */}
-      <div className="rounded-2xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-4 py-3 text-xs shadow-[0_3px_0_#0E1B33]">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-start gap-2.5">
-            <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-[#3B4B7A]" aria-hidden="true" />
-            <div>
-              <div className="font-bold text-[#0E1B33]">
-                Device key{' '}
-                <span className={deviceKey ? 'text-[#0A7C6E]' : 'text-[#C93829]'}>
-                  {!deviceKeyChecked ? '(checking…)' : deviceKey ? '(saved on this browser)' : '(missing on this browser)'}
-                </span>
-              </div>
-              <p className="mt-0.5 text-[11px] text-[#0E1B33]/70">
-                This key lives in this browser. If this device is compromised, pull the cord.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {deviceKey ? (
-              <button
-                type="button"
-                onClick={handleExportDeviceKey}
-                className="inline-flex items-center gap-1 rounded-xl border-2 border-[#0E1B33] bg-white px-2.5 py-1 text-[11px] font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#FFCC66]"
-              >
-                <Download className="h-3 w-3" aria-hidden="true" />
-                Export device key
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => deviceFileInputRef.current?.click()}
-                className="inline-flex items-center gap-1 rounded-xl border-2 border-[#0E1B33] bg-white px-2.5 py-1 text-[11px] font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#FFCC66]"
-              >
-                <Upload className="h-3 w-3" aria-hidden="true" />
-                Import device key
-              </button>
-            )}
-            <input
-              ref={deviceFileInputRef}
-              type="file"
-              accept=".json,application/json"
-              onChange={handleImportDeviceKey}
-              className="hidden"
-            />
-          </div>
-        </div>
-        {deviceKeyError && (
-          <p className="mt-2 text-[11px] font-semibold text-[#C93829]">{deviceKeyError}</p>
         )}
       </div>
 
@@ -905,6 +894,91 @@ export function ProtectDashboard({
           </div>
         </div>
       </div>
+
+      {vault.relayToken && <AlertsCard relayToken={vault.relayToken} />}
+
+      {/* Device key: folded away unless it needs attention */}
+      <details
+        open={deviceKeyOpen}
+        onToggle={(e) => setDeviceKeyOpen(e.currentTarget.open)}
+        className="rounded-2xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-4 text-xs shadow-[0_3px_0_#0E1B33]"
+      >
+        <summary className="flex min-h-[44px] cursor-pointer items-center gap-2 font-bold text-[#0E1B33]">
+          <KeyRound className="h-4 w-4 shrink-0 text-[#3B4B7A]" aria-hidden="true" />
+          Device key
+          <span className={deviceKey ? 'text-[#0A7C6E]' : 'text-[#C93829]'}>
+            {!deviceKeyChecked ? '(checking…)' : deviceKey ? '(saved on this browser)' : '(missing on this browser)'}
+          </span>
+        </summary>
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+          <p className="text-[11px] text-[#0E1B33]/70">
+            This key lives in this browser. If it may be stolen, pull the cord.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {deviceKey ? (
+              <button
+                type="button"
+                onClick={handleExportDeviceKey}
+                className="inline-flex items-center gap-1 rounded-xl border-2 border-[#0E1B33] bg-white px-2.5 py-1 text-[11px] font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#FFCC66] sm:min-h-[32px]"
+              >
+                <Download className="h-3 w-3" aria-hidden="true" />
+                Export device key
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => deviceFileInputRef.current?.click()}
+                className="inline-flex items-center gap-1 rounded-xl border-2 border-[#0E1B33] bg-white px-2.5 py-1 text-[11px] font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#FFCC66] sm:min-h-[32px]"
+              >
+                <Upload className="h-3 w-3" aria-hidden="true" />
+                Import device key
+              </button>
+            )}
+            {!isFrozen && vault.relayToken && (
+              <button
+                type="button"
+                disabled={replaceBusy || !liveState || activePending.length > 0}
+                onClick={() => replaceFileInputRef.current?.click()}
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border-2 border-[#0E1B33] bg-white px-2.5 py-1 text-[11px] font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] hover:bg-[#FFCC66] disabled:opacity-50 sm:min-h-[32px]"
+              >
+                <RefreshCw className={`h-3 w-3 ${replaceBusy ? 'animate-spin' : ''}`} aria-hidden="true" />
+                {replaceBusy ? 'Replacing…' : 'Replace device key'}
+              </button>
+            )}
+            <input
+              ref={replaceFileInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleReplaceDeviceKey}
+              className="hidden"
+            />
+            <input
+              ref={deviceFileInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleImportDeviceKey}
+              className="hidden"
+            />
+          </div>
+        </div>
+        {!isFrozen && vault.relayToken && (
+          <p className="pb-3 text-[11px] text-[#0E1B33]/70">
+            {activePending.length > 0
+              ? 'Replace is off while transfers are waiting. If you did not queue them, pull the cord.'
+              : 'New browser? Replace device key asks for your rescue key file and gives this browser a new key. The old one stops working.'}
+          </p>
+        )}
+        {replaceDone && (
+          <p role="status" className="pb-3 text-[11px] font-semibold text-[#0A7C6E]">
+            Device key replaced.
+          </p>
+        )}
+        {deviceKeyError && (
+          <p role="alert" className="pb-3 text-[11px] font-semibold text-[#C93829] [overflow-wrap:anywhere]">
+            {deviceKeyError}
+          </p>
+        )}
+      </details>
 
       {/* Recent transactions */}
       {txHistory.length > 0 && (

@@ -603,18 +603,22 @@ export function ProtectTab({
         </nav>
 
         {/* Required Testnet & safety notice */}
-        <div className="flex flex-col gap-2 rounded-2xl border-2 border-[#0E1B33] bg-[#FFF4DC] px-4 py-2.5 text-[11px] font-medium text-[#0E1B33] shadow-[0_3px_0_#0E1B33]">
-          <div>
-            <strong>Testnet only.</strong> Test tokens, no real value. PullCord protects funds you move into the vault. It does not protect your existing wallet. If you lose the rescue key, the vault can&apos;t be rescued.
+        {(step !== 'dashboard' || mode === 'replay' || sponsorLow) && (
+          <div className="flex flex-col gap-2 rounded-2xl border-2 border-[#0E1B33] bg-[#FFF4DC] px-4 py-2.5 text-[11px] font-medium text-[#0E1B33] shadow-[0_3px_0_#0E1B33]">
+            {step !== 'dashboard' && (
+              <div>
+                <strong>Testnet only.</strong> Test tokens, no real value. PullCord protects funds you move into the vault. It does not protect your existing wallet. If you lose the rescue key, the vault can&apos;t be rescued.
+              </div>
+            )}
+            {(mode === 'replay' || sponsorLow) && (
+              <div className="border-t border-[#0E1B33]/15 pt-1.5 text-[#C93829]">
+                {sponsorLow
+                  ? 'The demo sponsor is temporarily low on test XLM. Creating new vaults and minting test tokens are paused right now.'
+                  : 'Live Testnet sponsorship is currently unavailable. Creating new vaults and minting test tokens are paused right now.'}
+              </div>
+            )}
           </div>
-          {(mode === 'replay' || sponsorLow) && (
-            <div className="border-t border-[#0E1B33]/15 pt-1.5 text-[#C93829]">
-              {sponsorLow
-                ? 'The demo sponsor is temporarily low on test XLM. Creating new vaults and minting test tokens are paused right now.'
-                : 'Live Testnet sponsorship is currently unavailable. Creating new vaults and minting test tokens are paused right now.'}
-            </div>
-          )}
-        </div>
+        )}
 
         {/* Saved vaults quick switcher */}
         {wallet && savedVaults.length > 0 && !pendingRescue && (
@@ -1074,71 +1078,73 @@ export function ProtectTab({
           />
         )}
 
-        {/* Read-only live monitor (always preserved) */}
-        <div className="rounded-2xl border-2 border-[#0E1B33] bg-white p-4 shadow-[0_4px_0_#0E1B33]">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#0E1B33]">
-            <Search className="h-3.5 w-3.5" aria-hidden="true" />
-            Open existing vault (read-only live monitor)
+        {/* Read-only live monitor (hidden on your own dashboard) */}
+        {step !== 'dashboard' && (
+          <div className="rounded-2xl border-2 border-[#0E1B33] bg-white p-4 shadow-[0_4px_0_#0E1B33]">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#0E1B33]">
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              Open existing vault (read-only live monitor)
+            </div>
+            <form onSubmit={handleOpenVault} className="mt-2 flex flex-col gap-2 sm:flex-row">
+              <input
+                type="text"
+                value={lookupInput}
+                onChange={(e) => setLookupInput(e.target.value)}
+                placeholder="Paste PullCordVault contract ID (C...)"
+                aria-label="PullCordVault contract ID"
+                className="min-h-[44px] flex-1 rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-2 font-mono text-base text-[#0E1B33] placeholder:text-[#0E1B33]/40 focus:outline-none focus:ring-2 focus:ring-[#3B4B7A] sm:min-h-[38px] sm:py-1.5 sm:text-sm"
+              />
+              <button
+                type="submit"
+                disabled={vaultLoading}
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-[#3B4B7A] px-3.5 py-2 text-xs font-bold text-white shadow-[0_2px_0_#0E1B33] hover:bg-[#2E3C66] disabled:opacity-50 sm:min-h-[38px] sm:py-1.5"
+              >
+                {vaultLoading ? <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
+                Load state
+              </button>
+            </form>
+  
+            {vaultError && (
+              <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-[#C93829]">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {vaultError}
+              </div>
+            )}
+  
+            {vaultState && watchedVaultId && (
+              <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[#0E1B33]/10 pt-3 text-xs sm:grid-cols-4">
+                <div className="rounded-lg bg-[#EEF3F8] p-2">
+                  <span className="block text-[10px] text-[#0E1B33]/60">Vault balance</span>
+                  <span className="font-mono font-bold text-[#0E1B33]">
+                    ${Number(formatTokenAmount(watchedBalanceRaw, 7)).toLocaleString('en-US')}
+                  </span>
+                </div>
+                <div className="rounded-lg bg-[#EEF3F8] p-2">
+                  <span className="block text-[10px] text-[#0E1B33]/60">Hot key</span>
+                  <span className={`font-bold ${vaultState.status.frozen ? 'text-[#C93829]' : 'text-[#0A7C6E]'}`}>
+                    {vaultState.status.frozen ? 'Frozen' : 'Active'}
+                  </span>
+                </div>
+                <div className="rounded-lg bg-[#EEF3F8] p-2">
+                  <span className="block text-[10px] text-[#0E1B33]/60">Pending tx</span>
+                  <span className="font-mono font-bold text-[#0E1B33]">
+                    {vaultState.pending.filter((p) => !p.cancelled && !p.settled).length}
+                  </span>
+                </div>
+                <div className="rounded-lg bg-[#EEF3F8] p-2">
+                  <span className="block text-[10px] text-[#0E1B33]/60">
+                    {walletWatchedBalanceRaw !== null ? 'Your tUSDC' : 'Hold time'}
+                  </span>
+                  <span className="font-mono font-bold text-[#0E1B33]">
+                    {walletWatchedBalanceRaw !== null
+                      ? `$${Number(formatTokenAmount(walletWatchedBalanceRaw, 7)).toLocaleString('en-US')}`
+                      : `${vaultState.status.delaySecs}s`}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
-          <form onSubmit={handleOpenVault} className="mt-2 flex flex-col gap-2 sm:flex-row">
-            <input
-              type="text"
-              value={lookupInput}
-              onChange={(e) => setLookupInput(e.target.value)}
-              placeholder="Paste PullCordVault contract ID (C...)"
-              aria-label="PullCordVault contract ID"
-              className="min-h-[44px] flex-1 rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-2 font-mono text-base text-[#0E1B33] placeholder:text-[#0E1B33]/40 focus:outline-none focus:ring-2 focus:ring-[#3B4B7A] sm:min-h-[38px] sm:py-1.5 sm:text-sm"
-            />
-            <button
-              type="submit"
-              disabled={vaultLoading}
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 border-[#0E1B33] bg-[#3B4B7A] px-3.5 py-2 text-xs font-bold text-white shadow-[0_2px_0_#0E1B33] hover:bg-[#2E3C66] disabled:opacity-50 sm:min-h-[38px] sm:py-1.5"
-            >
-              {vaultLoading ? <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
-              Load state
-            </button>
-          </form>
-
-          {vaultError && (
-            <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-[#C93829]">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {vaultError}
-            </div>
-          )}
-
-          {vaultState && watchedVaultId && (
-            <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[#0E1B33]/10 pt-3 text-xs sm:grid-cols-4">
-              <div className="rounded-lg bg-[#EEF3F8] p-2">
-                <span className="block text-[10px] text-[#0E1B33]/60">Vault balance</span>
-                <span className="font-mono font-bold text-[#0E1B33]">
-                  ${Number(formatTokenAmount(watchedBalanceRaw, 7)).toLocaleString('en-US')}
-                </span>
-              </div>
-              <div className="rounded-lg bg-[#EEF3F8] p-2">
-                <span className="block text-[10px] text-[#0E1B33]/60">Hot key</span>
-                <span className={`font-bold ${vaultState.status.frozen ? 'text-[#C93829]' : 'text-[#0A7C6E]'}`}>
-                  {vaultState.status.frozen ? 'Frozen' : 'Active'}
-                </span>
-              </div>
-              <div className="rounded-lg bg-[#EEF3F8] p-2">
-                <span className="block text-[10px] text-[#0E1B33]/60">Pending tx</span>
-                <span className="font-mono font-bold text-[#0E1B33]">
-                  {vaultState.pending.filter((p) => !p.cancelled && !p.settled).length}
-                </span>
-              </div>
-              <div className="rounded-lg bg-[#EEF3F8] p-2">
-                <span className="block text-[10px] text-[#0E1B33]/60">
-                  {walletWatchedBalanceRaw !== null ? 'Your tUSDC' : 'Hold time'}
-                </span>
-                <span className="font-mono font-bold text-[#0E1B33]">
-                  {walletWatchedBalanceRaw !== null
-                    ? `$${Number(formatTokenAmount(walletWatchedBalanceRaw, 7)).toLocaleString('en-US')}`
-                    : `${vaultState.status.delaySecs}s`}
-                </span>
-              </div>
-            </div>
-          )}
-        </div>
+        )}
       </div>
 
       {/* Desktop front-view Vault scene */}

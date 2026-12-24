@@ -93,7 +93,7 @@ If the server has no sponsor key, the app falls back to **Verified Replay**: a c
 
 ### What might surprise you
 
-- **A new browser cannot send at first.** The device key stays in the browser that made it. After recovery you can pull the cord from the new one; unfreezing then gives it a new device key. To move without freezing, *Export device key* on the old browser and *Import device key* on the new one, then delete the exported file.
+- **A new browser cannot send at first.** The device key stays in the browser that made it. After recovery you can pull the cord from the new one. To start sending there without freezing, open **Device key** and choose *Replace device key* with your rescue key file (or *Export* the key on the old browser and *Import* it, then delete the file). Replace is off while transfers are queued, because a key change does not cancel them.
 - **Queued transfers do not send themselves.** After the hold time, press *Send now*.
 - **The daily limit counts instant payments only.** Queued transfers are controlled by the delay and the cord.
 - **Queued transfers do not reserve funds.** If you queue more than the vault holds, the transfer that no longer fits fails when you send it.
