@@ -109,7 +109,7 @@ export function ProtectTab({
   // Create vault form state
   const [fastCap, setFastCap] = useState('50');
   const [dailyCap, setDailyCap] = useState('200');
-  const [delaySecs, setDelaySecs] = useState('60');
+  const [delaySecs, setDelaySecs] = useState('3600');
   const [allowlistText, setAllowlistText] = useState('');
   const [createBusy, setCreateBusy] = useState(false);
   const [createStatusLabel, setCreateStatusLabel] = useState('Creating your vault on Testnet…');
@@ -753,6 +753,9 @@ export function ProtectTab({
                   onChange={(e) => setDelaySecs(e.target.value)}
                   className="mt-1 min-h-[44px] w-full rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-2 font-mono text-base text-[#0E1B33] focus:outline-none focus:ring-2 focus:ring-[#3B4B7A] sm:min-h-[38px] sm:py-1.5 sm:text-sm"
                 />
+                <p className="mt-1 text-[10px] leading-snug text-[#0E1B33]/70">
+                  3600 is 1 hour, your time to react. Use 60 only for a quick test.
+                </p>
               </div>
             </div>
 
@@ -765,7 +768,7 @@ export function ProtectTab({
                 rows={2}
                 value={allowlistText}
                 onChange={(e) => setAllowlistText(e.target.value)}
-                placeholder="Leave blank to allow any recipient"
+                placeholder="Trusted addresses can get large amounts instantly, up to the daily cap"
                 className="mt-1 min-h-[60px] w-full rounded-xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-3 py-2 font-mono text-base text-[#0E1B33] placeholder:text-[#0E1B33]/40 focus:outline-none focus:ring-2 focus:ring-[#3B4B7A] sm:py-1.5 sm:text-sm"
               />
             </div>
