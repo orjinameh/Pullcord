@@ -64,11 +64,9 @@ export function WalletModal({
     previousFocusRef.current = document.activeElement as HTMLElement | null;
 
     let active = true;
-    if (!isMobile) {
-      detectFreighter().then((avail) => {
-        if (active) setFreighterAvailable(avail);
-      });
-    }
+    detectFreighter().then((avail) => {
+      if (active) setFreighterAvailable(avail);
+    });
 
     const focusTimer = window.setTimeout(() => {
       const firstFocusable = dialogRef.current?.querySelector<HTMLElement>(
@@ -139,14 +137,16 @@ export function WalletModal({
   };
 
   const renderFreighterCard = () => {
-    const disabled = isMobile || connecting !== null;
+    // Phones and tablets rarely run extensions, but allow Freighter wherever it is detected.
+    const unsupported = isMobile && freighterAvailable !== true;
+    const disabled = unsupported || connecting !== null;
     const needsInstall = !isMobile && freighterAvailable === false;
 
     return (
       <div
         key="freighter"
         className={`rounded-2xl border-2 border-[#0E1B33] p-4 transition-transform duration-200 ${
-          isMobile
+          unsupported
             ? 'bg-[#DCE5F0]/60 opacity-65'
             : 'bg-white shadow-[0_4px_0_#0E1B33] hover:-translate-y-0.5 hover:rotate-[0.6deg]'
         }`}
@@ -161,8 +161,8 @@ export function WalletModal({
                 Freighter
               </div>
               <p className="text-xs text-[#0E1B33]/70">
-                {isMobile
-                  ? 'Desktop browser only'
+                {unsupported
+                  ? 'Desktop browser extension. On phones and tablets, use Albedo.'
                   : needsInstall
                     ? 'Extension not detected in this browser'
                     : 'Browser extension · Stellar Testnet'}

@@ -35,7 +35,9 @@ function ensureKit() {
 
 export function isMobileDevice(): boolean {
   if (typeof navigator === 'undefined') return false;
-  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) return true;
+  // iPadOS browsers identify themselves as a Mac; a touch screen gives them away.
+  return /Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
 }
 
 export async function detectFreighter(): Promise<boolean> {
