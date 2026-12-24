@@ -6,7 +6,14 @@
 
 Live app: **https://pullcord-bay.vercel.app** (Stellar Testnet)
 
-If the key you use every day is stolen, the thief normally gets everything. PullCord is a Soroban vault that makes that key weak on purpose. It can make small payments instantly, but anything large has to wait in a **holding lane** where the owner can cancel it. A separate, offline **post-quantum ML-DSA-65 rescue key** can then **pull the cord**: cancel the queued theft, freeze the stolen key, and sweep the vault's whole token balance to a clean Safe Haven, all in one transaction.
+If the key you use every day is stolen, the thief normally gets everything. PullCord is a Soroban vault that makes that key weak on purpose. It can make small payments instantly, but anything large has to wait in a **holding lane** where the owner can cancel it. A separate, offline **post-quantum ML-DSA-65 rescue key** can then **pull the cord**: cancel the queued theft, freeze the stolen key, and sweep the vault's whole token balance to a clean Safe Haven, all in one transaction. **Telegram alerts** tell the owner when money moves, so they know when to pull it.
+
+**What it uses on Stellar**
+
+- **Native ML-DSA-65 verification** (`ml_dsa_65_verify`, Protocol 30) for the rescue key, inside the contract.
+- **A contract account** whose `__check_auth` refuses all outside authorisation, so the holding lane cannot be bypassed.
+- **Contract events**, streamed by Goldsky into the Telegram alerts.
+- **Stellar Wallets Kit** (Albedo, Freighter) and **sponsored fees**, so a drained XLM balance cannot block a rescue.
 
 Built for **Stellar Hacks: Full Orbit**. Development began on 2026-12-19; the first Testnet deployment is timestamped `2026-12-19T09:30:12Z` in [`deployments/testnet.json`](deployments/testnet.json).
 
@@ -62,8 +69,9 @@ The server creates throwaway keys, a fresh vault and a clean Safe Haven, funds t
 3. **Create your vault.** The server deploys and initialises it and pays the fee. Your browser generates the Ed25519 device key (kept in IndexedDB) and the ML-DSA-65 rescue key. Neither secret is sent to the server.
 4. **Download the rescue key file** and keep it offline.
 5. **Deposit** tUSDC from your wallet. You sign this transaction and pay its fee.
-6. **Send** from the vault with the device key, and **pull the cord** by uploading the rescue key file and naming a Safe Haven address (and, optionally, a pending transfer to cancel).
-7. **Unfreeze** when you are safe again: load the rescue key file, and the app cancels any open queued transfers and rotates to a new device key.
+6. **Connect alerts** with *Get Telegram alerts*.
+7. **Send** from the vault with the device key, and **pull the cord** by uploading the rescue key file and naming a Safe Haven address (and, optionally, a pending transfer to cancel).
+8. **Unfreeze** when you are safe again: load the rescue key file, and the app cancels any open queued transfers and rotates to a new device key.
 
 The **Proofs** drawer lists your transactions with explorer links and keeps them in this browser (local storage), so a refresh does not lose them. From the drawer you can print a **Rescue Card** with your vault ID and the rescue key's fingerprint. It never contains the key itself.
 
@@ -71,7 +79,22 @@ If the server has no sponsor key, the app falls back to **Verified Replay**: a c
 
 ## On-chain proof
 
-Network: Stellar Testnet, Protocol 30, `https://soroban-testnet.stellar.org`. Every value below comes from [`deployments/testnet.json`](deployments/testnet.json), recorded by [`scripts/deploy-testnet.ts`](scripts/deploy-testnet.ts) and [`scripts/e2e-testnet.ts`](scripts/e2e-testnet.ts).
+Network: Stellar Testnet, Protocol 30, `https://soroban-testnet.stellar.org`. The contract IDs and the scripted run come from [`deployments/testnet.json`](deployments/testnet.json), recorded by [`scripts/deploy-testnet.ts`](scripts/deploy-testnet.ts) and [`scripts/e2e-testnet.ts`](scripts/e2e-testnet.ts). The live-app transactions were made by hand in the hosted app.
+
+### Freeze and recovery through the live app
+
+Run by hand from the hosted app, with the sponsor paying the fees.
+
+| Vault | Step | Transaction |
+|---|---|---|
+| `CDEJBTBDLMQSD6OHV26YGF3LLECWSTQDH3OET2BVZGNWC7YVFQKXZWRR` | Pull the cord (`pull_cord`): vault frozen (2026-12-20, ledger 6346983) | [`46af2306…80de`](https://stellar.expert/explorer/testnet/tx/46af2306a1989226bb0353bf83db7b8ea804e46b43417de3eca12c13b8e880de) |
+| same | Unfreeze with the rescue key (`rotate_hot_key`, `unfreeze = true`), (2026-12-23, ledger 6407636) | [`7ea484f7…a0b8`](https://stellar.expert/explorer/testnet/tx/7ea484f74a9115327e798a7724cd792db571e024b1f49f69f67cd4bd7929a0b8) |
+| `CAS5MVM2WAUSJUZ7I2KRNGROHB5PVEUPVF4OIGSV77DACCHGC3WAMHRQ` | Queue a 60 tUSDC transfer, pending #1 (ledger 6403440) | [`f4fe674f…8e38`](https://stellar.expert/explorer/testnet/tx/f4fe674fff5560adcf76fec401272e68ccb33ba732b892c04e70b12a64fb8e38) |
+| same | Queue a second transfer, pending #2 (ledger 6403443) | [`b1c31f0b…4ff5`](https://stellar.expert/explorer/testnet/tx/b1c31f0b7914ca20b1f2d8a45cb06aee395183791adc55881f575fd272ea4ff5) |
+| same | Pull the cord, cancelling #1 (ledger 6403448) | [`518cd91f…f833`](https://stellar.expert/explorer/testnet/tx/518cd91f37ddb0458d7fa4c17d964b7dae9265311a469ac4bfbb0725d203f833) |
+| same | Cancel #2 before unfreezing (ledger 6407631) | [`5b13ebc9…a00d`](https://stellar.expert/explorer/testnet/tx/5b13ebc93a7d924b2abacfe2e39494362e2e9b955ea5456840cad82a399ea00d) |
+| `CDEJ…ZWRR` | Fast-lane payment of 19 tUSDC, shown in the [alert screenshot](#telegram-alerts) | [`d84c6052…6be6`](https://stellar.expert/explorer/testnet/tx/d84c60529a9bd21ce1262c853046e312798be2a04384ea73e08bf44cf1d96be6) |
+| same | Queue a 60 tUSDC transfer, also in the screenshot | [`b709f1a2…dc2f`](https://stellar.expert/explorer/testnet/tx/b709f1a2f206ab73e8c5e9cb8b05a07a039acc9e749ff717eaa099b64eb8dc2f) |
 
 ### Contracts and hashes
 
@@ -86,7 +109,10 @@ Network: Stellar Testnet, Protocol 30, `https://soroban-testnet.stellar.org`. Ev
 | Demo old account | `GA6X6CWCWJGQ45DISLZ47RMXI2ZJZE2V7XBMWLSLB2EKGAAHHS7QIQT4` |
 | Demo thief address | `GAKHMIIWBNJT5AMFSKMOOTEBYBUYO3HTCV7CADZA46MZVLJ4YBJTIJF2` |
 
-### The demo run (2026-12-19)
+### Scripted end-to-end run (2026-12-19)
+
+<details>
+<summary>Deployment, fast lane, queued drain, cord and the two rejections, with every transaction</summary>
 
 | Step | Result | Transaction |
 |---|---|---|
@@ -111,20 +137,7 @@ The two rejections have no transaction hash on purpose: the contract refuses the
 
 Final recorded state: vault frozen, vault balance `0`, Safe Haven `4,985` tUSDC, the thief holds the `4,500` tUSDC from the unprotected-account baseline, the old account holds `500` tUSDC, pending #1 cancelled and not settled.
 
-### Freeze and recovery through the live app
-
-Run by hand from the hosted app, with the sponsor paying the fees.
-
-| Vault | Step | Transaction |
-|---|---|---|
-| `CDEJBTBDLMQSD6OHV26YGF3LLECWSTQDH3OET2BVZGNWC7YVFQKXZWRR` | Pull the cord (`pull_cord`): vault frozen (2026-12-20, ledger 6346983) | [`46af2306…80de`](https://stellar.expert/explorer/testnet/tx/46af2306a1989226bb0353bf83db7b8ea804e46b43417de3eca12c13b8e880de) |
-| same | Unfreeze with the rescue key (`rotate_hot_key`, `unfreeze = true`), (2026-12-23, ledger 6407636) | [`7ea484f7…a0b8`](https://stellar.expert/explorer/testnet/tx/7ea484f74a9115327e798a7724cd792db571e024b1f49f69f67cd4bd7929a0b8) |
-| `CAS5MVM2WAUSJUZ7I2KRNGROHB5PVEUPVF4OIGSV77DACCHGC3WAMHRQ` | Queue a 60 tUSDC transfer, pending #1 (ledger 6403440) | [`f4fe674f…8e38`](https://stellar.expert/explorer/testnet/tx/f4fe674fff5560adcf76fec401272e68ccb33ba732b892c04e70b12a64fb8e38) |
-| same | Queue a second transfer, pending #2 (ledger 6403443) | [`b1c31f0b…4ff5`](https://stellar.expert/explorer/testnet/tx/b1c31f0b7914ca20b1f2d8a45cb06aee395183791adc55881f575fd272ea4ff5) |
-| same | Pull the cord, cancelling #1 (ledger 6403448) | [`518cd91f…f833`](https://stellar.expert/explorer/testnet/tx/518cd91f37ddb0458d7fa4c17d964b7dae9265311a469ac4bfbb0725d203f833) |
-| same | Cancel #2 before unfreezing (ledger 6407631) | [`5b13ebc9…a00d`](https://stellar.expert/explorer/testnet/tx/5b13ebc93a7d924b2abacfe2e39494362e2e9b955ea5456840cad82a399ea00d) |
-| `CDEJ…ZWRR` | Fast-lane payment of 19 tUSDC, shown in the [alert screenshot](#telegram-alerts) | [`d84c6052…6be6`](https://stellar.expert/explorer/testnet/tx/d84c60529a9bd21ce1262c853046e312798be2a04384ea73e08bf44cf1d96be6) |
-| same | Queue a 60 tUSDC transfer, also in the screenshot | [`b709f1a2…dc2f`](https://stellar.expert/explorer/testnet/tx/b709f1a2f206ab73e8c5e9cb8b05a07a039acc9e749ff717eaa099b64eb8dc2f) |
+</details>
 
 ### Verify it yourself
 
@@ -182,6 +195,7 @@ SHA-256("PULLCORD_V1:" || network_id || contract_id (XDR) || action_tag || nonce
 - **One cancel per cord.** `pull_cord` cancels one queued transfer per call. Other queued transfers cannot settle while the vault is frozen (`settle_queued` rejects frozen vaults), and the unfreeze flow cancels them before reopening it.
 - **Unfreezing needs the rescue key.** A frozen vault stays frozen until the owner runs a rescue-signed `rotate_hot_key`. The app first cancels every open queued transfer (one signature each), then installs a new device key. It refuses to unfreeze if it cannot read every queued transfer, and it reads at most 200.
 - **Alerts are best-effort.** They depend on Goldsky, the app and Telegram being up, and they warn you without stopping anything: the holding-lane delay and the cord do that. A fast-lane spend has already happened when its alert arrives. The app stores the Telegram chat ID and the vault it is connected to.
+- **The holding delay is set when the vault is created.** The form defaults to 60 seconds (minimum 10) so it is quick to test. That is too short to react to an alert in real life; choose hours.
 - **Daily cap is per UTC day**, not a rolling 24 hours.
 - **The fee sponsor is a trusted relay for liveness, not for safety.** If it is down, you cannot submit through the app; it can never forge a rescue signature or redirect funds.
 - **Without Redis, rate limits and proof-of-work replay tracking are per server instance.** On serverless hosting they reset when an instance restarts, so they are best-effort protection for the Testnet sponsor, not a guarantee.
