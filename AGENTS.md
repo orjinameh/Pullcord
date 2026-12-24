@@ -80,7 +80,7 @@ Note: `cargo` and `stellar` may not be on the default shell `PATH` in fresh envi
   - `__check_auth(...)` — custom account hook; unconditionally rejects external token authorization with `Error::DirectAuthForbidden`. On Testnet the host surfaces this as `Error(Auth, InvalidAction)`; the API maps that path to `DirectAuthForbidden`.
 - **Storage/TTL:** persistent entries for config/pending/status/nonces/allowlist/balances with TTL extension; instance storage for token metadata in `test_usdc`. No re-entrancy: internal transfers inside `spend_fast`/`settle_queued`/`pull_cord` call token transfer directly from the contract address, never through self public functions.
 - **Canonical digest:** `SHA-256("PULLCORD_V1:" || network_id(32) || contract_id_scval_xdr || len(action_tag) || action_tag || nonce_u64_be || action_fields)`. Action tags: `SPEND_FAST`, `QUEUE_TX`, `PULL_CORD`, `ROTATE_KEY`, `SET_ALLOW`. ML-DSA-65 context is exact ASCII `pullcord:v1`. Fields are big-endian, `Option<u64>` is `0x00` or `0x01 || u64_be`, bool is `0x00`/`0x01`. See `packages/client/src/crypto.ts` and `test-vectors/pullcord-vectors.json`.
-- **Events:** Protocol 30 `#[contractevent]` structs `FastSpend`, `OutflowQueued`, `OutflowSettled`, `CordPulled`, `HotKeyRotated` published via `.publish(&env)`.
+- **Events:** Protocol 30 `#[contractevent]` structs `FastSpend`, `OutflowQueued`, `OutflowSettled`, `CordPulled`, `HotKeyRotated`, `AllowlistUpdated` published via `.publish(&env)`.
 
 ## `packages/client` contract for the UI engineer
 

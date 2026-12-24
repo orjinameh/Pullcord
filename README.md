@@ -10,18 +10,22 @@ If the key you use every day is stolen, the thief normally gets everything. Pull
 
 Built for **Stellar Hacks: Full Orbit**. Development began on 2026-12-19; the first Testnet deployment is timestamped `2026-12-19T09:30:12Z` in [`deployments/testnet.json`](deployments/testnet.json).
 
+![A thief queues a transfer, you get a Telegram alert, pull the cord, and the funds are swept to safety](docs/theft-story.svg)
+
 ## For judges: four ways in
 
 | You want to… | Do this |
 |---|---|
-| See it work in 2 minutes, no wallet | Open the live app, **Demo** tab, three clicks: *run a coffee purchase → hand the thief the key → pull the cord*. Every step is a real Testnet transaction with an explorer link. |
-| Protect your own Testnet funds | **Protect** tab: connect Albedo or Freighter, get Testnet XLM and test tUSDC, create your vault, download the rescue key, deposit, then try the cord yourself. |
+| See it work in 2 minutes, no wallet | Open the live app, **Demo** tab, three clicks: *hand the thief the key → pull the cord → try the stolen key again*. Successful transactions are real Testnet transactions with explorer links; the last attempt is rejected by the contract. |
+| Protect your own Testnet funds | **Protect** tab: connect Albedo or Freighter, get Testnet XLM and test tUSDC, create your vault, download the rescue key, deposit, connect Telegram alerts, then try the cord yourself. |
 | Check the on-chain evidence | Contract IDs and transaction hashes are listed [below](#on-chain-proof). `npm run verify:testnet` re-checks every hash cited in this README against Testnet. |
 | Read or run the code | [Repository guide](#repository-guide), [Run it locally](#run-it-locally), `cargo test --workspace`. |
 
 ## What it does
 
 Three lanes, enforced by the contract rather than by the app:
+
+![The device key uses the fast lane and holding lane; the offline rescue key pulls the emergency cord](docs/three-lanes.svg)
 
 1. **Fast lane.** The day-to-day *hot key* (Ed25519) can pay up to `fast_cap` per payment, or pay any amount to an allowlisted recipient, as long as the UTC-day total stays within `daily_cap`.
 2. **Holding lane.** Anything bigger must go through `queue_transfer`, which can only be settled after `delay_secs`. The hot key can *ask* for a large outflow but cannot make it leave immediately.
@@ -30,7 +34,7 @@ Three lanes, enforced by the contract rather than by the app:
 | Role | Held by | Can do | Cannot do |
 |---|---|---|---|
 | Hot key (Ed25519) | The device you use day to day | Fast-lane payments, queue large transfers | Change limits, the allowlist or the rescue key, unfreeze, or skip the delay |
-| Rescue key (ML-DSA-65) | You, offline (a file) | Pull the cord, rotate the hot key, edit the allowlist | Nothing is restricted; keep it offline |
+| Rescue key (ML-DSA-65) | You, offline (a file) | Pull the cord, rotate the hot key, edit the allowlist | Make ordinary payments. It is the most powerful key, so keep it offline |
 | Safe Haven | A clean address you choose when pulling the cord | Receives the swept funds | n/a |
 | Fee sponsor | The app's relay | Pays transaction fees so a drained XLM balance cannot block a rescue | It cannot forge a rescue signature; it only submits payloads that are already signed |
 
@@ -49,7 +53,7 @@ What it is not, today:
 
 ### Demo tab (no wallet)
 
-The server creates throwaway keys, a fresh vault and a clean Safe Haven, funds the vault, and then you drive the scenario: a $15 fast-lane purchase succeeds, the thief (holding the hot key) tries to move $4,500, and the cord cancels it and sweeps the remainder. All keys in this tab are flagged demo-only and exist only for the run.
+The server creates throwaway keys, a fresh vault and a clean Safe Haven, funds the vault and runs a $15 fast-lane purchase. Then you drive the scenario: the thief (holding the hot key) tries to move $4,500, the cord cancels it and sweeps the remainder, and the stolen key is refused when it tries to spend again. All keys in this tab are flagged demo-only and exist only for the run.
 
 ### Protect tab (your own wallet, Testnet)
 
@@ -119,6 +123,8 @@ Run by hand from the hosted app, with the sponsor paying the fees.
 | same | Queue a second transfer, pending #2 (ledger 6403443) | [`b1c31f0b…4ff5`](https://stellar.expert/explorer/testnet/tx/b1c31f0b7914ca20b1f2d8a45cb06aee395183791adc55881f575fd272ea4ff5) |
 | same | Pull the cord, cancelling #1 (ledger 6403448) | [`518cd91f…f833`](https://stellar.expert/explorer/testnet/tx/518cd91f37ddb0458d7fa4c17d964b7dae9265311a469ac4bfbb0725d203f833) |
 | same | Cancel #2 before unfreezing (ledger 6407631) | [`5b13ebc9…a00d`](https://stellar.expert/explorer/testnet/tx/5b13ebc93a7d924b2abacfe2e39494362e2e9b955ea5456840cad82a399ea00d) |
+| `CDEJ…ZWRR` | Fast-lane payment of 19 tUSDC, shown in the [alert screenshot](#telegram-alerts) | [`d84c6052…6be6`](https://stellar.expert/explorer/testnet/tx/d84c60529a9bd21ce1262c853046e312798be2a04384ea73e08bf44cf1d96be6) |
+| same | Queue a 60 tUSDC transfer, also in the screenshot | [`b709f1a2…dc2f`](https://stellar.expert/explorer/testnet/tx/b709f1a2f206ab73e8c5e9cb8b05a07a039acc9e749ff717eaa099b64eb8dc2f) |
 
 ### Verify it yourself
 
@@ -131,6 +137,10 @@ The script has no dependencies. It reads every transaction hash cited in this RE
 ## Telegram alerts
 
 A cord only helps if you know to pull it. In the Protect tab, **Get Telegram alerts** opens the bot with a one-time link (valid 10 minutes) that connects your chat to your vault. You then get a message when a transfer is queued or completed, money leaves through the fast lane, the cord is pulled, the device key is replaced or the allowlist changes, each with a link to the transaction. Send `/stop` to the bot to turn them off.
+
+<img src="docs/telegram-alert.jpg" alt="Telegram messages from the PullCord bot: a fast-lane payment and a queued transfer, each with a proof link" width="450">
+
+Real alerts from the hosted app on Testnet.
 
 ```text
 Stellar Testnet → Goldsky Turbo pipeline → POST /api/alerts/chain → Stellar RPC (re-read the event) → Telegram
@@ -186,7 +196,7 @@ cp .env.example .env
 npm run dev          # http://localhost:3000
 ```
 
-Without `SPONSOR_SECRET` the app runs in **Verified Replay** mode (read-only, labelled, built from `deployments/testnet.json`). For live mode on your own clone, set `SPONSOR_SECRET` to a Testnet secret key that you funded with Friendbot, and point `TEST_USDC_CONTRACT_ID` at a tUSDC token that this key administers (the token above is administered by the hosted app's sponsor, so minting on it requires that key). `scripts/deploy-testnet.ts` deploys both contracts and rewrites `deployments/testnet.json`.
+Without `SPONSOR_SECRET` the app runs in **Verified Replay** mode (read-only, labelled, built from `deployments/testnet.json`). For live mode on your own clone, set `SPONSOR_SECRET` to a Testnet secret key that you funded with Friendbot, and point `TEST_USDC_CONTRACT_ID` at a tUSDC token that this key administers (the token above is administered by the hosted app's sponsor, so minting on it requires that key). `scripts/deploy-testnet.ts` deploys both contracts and rewrites `deployments/testnet.json`; it also needs the Rust toolchain, `stellar-cli` and the `apps/api` dependencies (see [AGENTS.md](AGENTS.md)).
 
 Environment variables are documented in `.env.example` and `AGENTS.md`.
 
