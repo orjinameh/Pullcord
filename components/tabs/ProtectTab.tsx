@@ -29,6 +29,7 @@ import {
   saveVaultForWallet,
   type SavedVaultMeta,
 } from '@/lib/device-keys';
+import { RecoverVaultCard } from '@/components/protect/RecoverVaultCard';
 import {
   DEFAULT_EXPLORER_URL,
   buildAndSubmitDeposit,
@@ -634,6 +635,17 @@ export function ProtectTab({
               </button>
             ))}
           </div>
+        )}
+
+        {wallet && step === 'create' && !pendingRescue && (
+          <RecoverVaultCard
+            ownerAddress={wallet.address}
+            onRecovered={(vault) => {
+              saveVaultForWallet(wallet.address, vault);
+              setSavedVaults(getSavedVaultsForWallet(wallet.address));
+              selectExistingSavedVault(vault);
+            }}
+          />
         )}
 
         {/* Unfunded Testnet account warning (shown before Create / Deposit) */}

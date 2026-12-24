@@ -141,6 +141,14 @@ Final recorded state: vault frozen, vault balance `0`, Safe Haven `4,985` tUSDC,
 
 </details>
 
+### Check the sponsor's refusals
+
+```bash
+node scripts/verify-sponsor.mjs
+```
+
+This sends requests to the hosted app that it must refuse: no proof of work, no or forged session token, no rescue key, no webhook secret. It shows those checks are on; it is not a security audit.
+
 ### Verify it yourself
 
 ```bash
@@ -148,6 +156,10 @@ node scripts/verify-testnet.mjs      # or: npm run verify:testnet
 ```
 
 The script has no dependencies. It reads every transaction hash cited in this README and in `deployments/testnet.json`, checks each one on Testnet (Horizon first, then Soroban RPC), confirms it succeeded, and compares the ledger number with the recorded one. It exits with an error if anything does not match. Testnet is occasionally reset by the Stellar network; if a hash cannot be found, the hosted app creates fresh, verifiable transactions each time it runs.
+
+## Lost or stolen device
+
+The vault lives on Stellar; the browser only remembers which vaults are yours. On any other device, open **Protect**, connect a wallet, and choose **Recover with rescue key file**. The browser signs a short proof with the rescue key (the key is not sent), the server checks it against the rescue key hash stored in the vault contract, and the vault opens so you can pull the cord. Without the rescue key file there is no recovery.
 
 ## Telegram alerts
 
