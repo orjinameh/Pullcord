@@ -30,7 +30,8 @@ import {
   saveDeviceKey,
   type SavedVaultMeta,
 } from '@/lib/device-keys';
-import { DEFAULT_EXPLORER_URL, pullVaultCord, sendFromVault, settleTransfer } from '@/lib/protect-client';
+import { DEFAULT_EXPLORER_URL, pullVaultCord, isAllowlisted,
+  sendFromVault, settleTransfer } from '@/lib/protect-client';
 import type { UnfreezeResult } from '@/lib/protect-client';
 import { AlertsCard } from '@/components/protect/AlertsCard';
 import { UnfreezeCard } from '@/components/protect/UnfreezeCard';
@@ -198,15 +199,30 @@ export function ProtectDashboard({
 
   const isFrozen = Boolean(liveState?.status.frozen);
 
+  const [allowlistedTo, setAllowlistedTo] = useState<string | null>(null);
+
+  useEffect(() => {
+    const destination = sendTo.trim();
+    if (!/^[GC][A-Z2-7]{55}$/.test(destination)) return;
+    let stale = false;
+    void isAllowlisted(vault.vaultId, destination).then((allowed) => {
+      if (!stale) setAllowlistedTo(allowed ? destination : null);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [sendTo, vault.vaultId]);
+
   const sendPreviewLane = useMemo(() => {
     try {
       const amt = parseTokenAmount(sendAmount || '0', 7);
       if (amt <= BigInt(0)) return null;
-      return amt <= fastCapRaw && dailySpentRaw + amt <= dailyCapRaw ? 'fast' : 'hold';
+      const trusted = allowlistedTo === sendTo.trim();
+      return (amt <= fastCapRaw || trusted) && dailySpentRaw + amt <= dailyCapRaw ? 'fast' : 'hold';
     } catch {
       return null;
     }
-  }, [sendAmount, fastCapRaw, dailySpentRaw, dailyCapRaw]);
+  }, [sendAmount, sendTo, allowlistedTo, fastCapRaw, dailySpentRaw, dailyCapRaw]);
 
   const handleExportDeviceKey = () => {
     if (!deviceKey) return;

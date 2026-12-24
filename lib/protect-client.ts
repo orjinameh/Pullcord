@@ -1,12 +1,15 @@
 'use client';
 
 import {
+  Account,
   Address,
   BASE_FEE,
   Contract,
+  Keypair,
   TransactionBuilder,
   nativeToScVal,
   rpc,
+  scValToNative,
 } from '@stellar/stellar-sdk';
 import {
   bytesToHex,
@@ -267,6 +270,28 @@ function relayArgBytesN(size: number, bytes: Uint8Array): RelayArg {
   return { type: 'bytesN', size, value: bytesToHex(bytes) };
 }
 
+/**
+ * Asks the vault contract whether an address is on its allowlist (read-only, nothing is signed).
+ * If the read fails the answer is false, so the transfer takes the safer holding lane.
+ */
+export async function isAllowlisted(vaultId: string, address: string): Promise<boolean> {
+  try {
+    const server = new rpc.Server(DEFAULT_RPC_URL);
+    const tx = new TransactionBuilder(new Account(Keypair.random().publicKey(), '0'), {
+      fee: BASE_FEE,
+      networkPassphrase: DEFAULT_NETWORK_PASSPHRASE,
+    })
+      .addOperation(new Contract(vaultId).call('is_allowed', new Address(address).toScVal()))
+      .setTimeout(30)
+      .build();
+    const sim = await server.simulateTransaction(tx);
+    if (!rpc.Api.isSimulationSuccess(sim) || !sim.result) return false;
+    return scValToNative(sim.result.retval) === true;
+  } catch {
+    return false;
+  }
+}
+
 export async function sendFromVault(params: {
   client: PullCordClient;
   vault: SavedVaultMeta;
@@ -293,7 +318,10 @@ export async function sendFromVault(params: {
   const nowBucket = Math.floor(live.ledgerTimestamp / 86_400);
   const dailySpentRaw =
     live.status.dailyBucket === nowBucket ? BigInt(live.status.dailySpent) : BigInt(0);
-  const useFastLane = raw <= fastCapRaw && dailySpentRaw + raw <= dailyCapRaw;
+  // Same rule as the contract: within the fast cap or allowlisted, and always within the daily cap.
+  const useFastLane =
+    dailySpentRaw + raw <= dailyCapRaw &&
+    (raw <= fastCapRaw || (await isAllowlisted(params.vault.vaultId, params.to)));
 
   const fn = useFastLane ? 'spend_fast' : 'queue_transfer';
   const digestParams: DigestParams = {

@@ -14,6 +14,9 @@
 }
 
 :root {
+  --font-display: 'Bricolage Grotesque Variable';
+  --font-body: 'Inter Variable';
+  --font-mono: 'JetBrains Mono Variable';
   --mist: #eef3f8;
   --ink: #0e1b33;
   --coral-light: #ff8575;

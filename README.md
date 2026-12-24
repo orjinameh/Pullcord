@@ -38,7 +38,7 @@ Built for **Stellar Hacks: Full Orbit**. Development began on 2026-12-19; the fi
 | You want to… | Do this |
 |---|---|
 | See it work in 2 minutes, no wallet | Open the live app, **Demo** tab, three clicks: *hand the thief the key → pull the cord → try the stolen key again*. Successful transactions are real Testnet transactions with explorer links; the last attempt is rejected by the contract. |
-| Protect your own Testnet funds | **Protect** tab: connect Albedo or Freighter, get Testnet XLM and test tUSDC, create your vault, download the rescue key, deposit, connect Telegram alerts, then try the cord yourself. |
+| Protect your own Testnet funds | **Protect** tab (set *Hold time* to 60 to avoid waiting an hour): connect Albedo or Freighter, get Testnet XLM and test tUSDC, create your vault, download the rescue key, deposit, connect Telegram alerts, then try the cord yourself. |
 | Check the on-chain evidence | Contract IDs and transaction hashes are listed [below](#on-chain-proof). `npm run verify:testnet` re-checks every hash cited in this README against Testnet. |
 | Read or run the code | [Repository guide](#repository-guide), [Run it locally](#run-it-locally), `cargo test --workspace`. |
 
@@ -55,7 +55,7 @@ Three lanes, enforced by the contract rather than by the app:
 | Role | Held by | Can do | Cannot do |
 |---|---|---|---|
 | Hot key (Ed25519) | The device you use day to day | Fast-lane payments, queue large transfers | Change limits, the allowlist or the rescue key, unfreeze, or skip the delay |
-| Rescue key (ML-DSA-65) | You, offline (a file) | Pull the cord, rotate the hot key, edit the allowlist | Make ordinary payments. It is the most powerful key, so keep it offline |
+| Rescue key (ML-DSA-65) | You, offline (a file) | Pull the cord, rotate the hot key, edit the allowlist (contract only) | Make ordinary payments. It is the most powerful key, so keep it offline |
 | Safe Haven | A clean address you choose when pulling the cord | Receives the swept funds | n/a |
 | Fee sponsor | The app's relay | Pays transaction fees so a drained XLM balance cannot block a rescue | It cannot forge a rescue signature; it only submits payloads that are already signed |
 
@@ -78,7 +78,7 @@ The server creates throwaway keys, a fresh vault and a clean Safe Haven, funds t
 
 ### Protect tab (your own wallet, Testnet)
 
-1. **Connect** with Albedo (any browser, including phones) or Freighter (desktop) through Stellar Wallets Kit.
+1. **Connect** with Albedo (no install needed, works on phones) or the Freighter extension (set it to Testnet) through Stellar Wallets Kit. The app was built and hand-tested on an iPad; desktop browsers have had less testing.
 2. **Activate** the Testnet account with Friendbot and **mint** test tUSDC from the faucet.
 3. **Create your vault.** The server deploys and initialises it and pays the fee. Your browser generates the Ed25519 device key (kept in IndexedDB) and the ML-DSA-65 rescue key. Neither secret is sent to the server.
 4. **Download the rescue key file** and keep it offline.
@@ -90,6 +90,15 @@ The server creates throwaway keys, a fresh vault and a clean Safe Haven, funds t
 The **Proofs** drawer lists your transactions with explorer links and keeps them in this browser (local storage), so a refresh does not lose them. From the drawer you can print a **Rescue Card** with your vault ID and the rescue key's fingerprint. It never contains the key itself.
 
 If the server has no sponsor key, the app falls back to **Verified Replay**: a clearly labelled, read-only replay of the recorded run in `deployments/testnet.json`. The hosted app runs in live mode.
+
+### What might surprise you
+
+- **A new browser cannot send at first.** The device key stays in the browser that made it. After recovery you can pull the cord from the new one; unfreezing then gives it a new device key. To move without freezing, *Export device key* on the old browser and *Import device key* on the new one, then delete the exported file.
+- **Queued transfers do not send themselves.** After the hold time, press *Send now*.
+- **The daily limit counts instant payments only.** Queued transfers are controlled by the delay and the cord.
+- **Queued transfers do not reserve funds.** If you queue more than the vault holds, the transfer that no longer fits fails when you send it.
+- **The allowlist is chosen when you create the vault.** The contract lets the rescue key change it, but the app has no screen for that yet.
+- **The app limits sponsored requests.** The faucet gives up to 100 tUSDC per request, 3 requests per hour per wallet; vault creation is capped at 5 per hour per wallet. There are also per-network limits.
 
 ## On-chain proof
 
