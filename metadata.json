@@ -1,6 +1,0 @@
-{
-  "name": "PullCord",
-  "description": "The freeze card and undo button for stolen Stellar wallets, with post-quantum ML-DSA-65 rescue auth.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

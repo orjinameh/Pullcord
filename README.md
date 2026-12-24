@@ -212,9 +212,9 @@ cp .env.example .env
 npm run dev          # http://localhost:3000
 ```
 
-Without `SPONSOR_SECRET` the app runs in **Verified Replay** mode (read-only, labelled, built from `deployments/testnet.json`). For live mode on your own clone, set `SPONSOR_SECRET` to a Testnet secret key that you funded with Friendbot, and point `TEST_USDC_CONTRACT_ID` at a tUSDC token that this key administers (the token above is administered by the hosted app's sponsor, so minting on it requires that key). `scripts/deploy-testnet.ts` deploys both contracts and rewrites `deployments/testnet.json`; it also needs the Rust toolchain, `stellar-cli` and the `apps/api` dependencies (see [AGENTS.md](AGENTS.md)).
+Without `SPONSOR_SECRET` the app runs in **Verified Replay** mode (read-only, labelled, built from `deployments/testnet.json`). For live mode on your own clone, set `SPONSOR_SECRET` to a Testnet secret key that you funded with Friendbot, and point `TEST_USDC_CONTRACT_ID` at a tUSDC token that this key administers (the token above is administered by the hosted app's sponsor, so minting on it requires that key). `scripts/deploy-testnet.ts` deploys both contracts and rewrites `deployments/testnet.json`; it also needs the Rust toolchain, `stellar-cli` and the `apps/api` dependencies.
 
-Environment variables are documented in `.env.example` and `AGENTS.md`.
+Environment variables are documented in `.env.example`.
 
 Contracts:
 
@@ -237,7 +237,6 @@ scripts/                   build, deploy, end-to-end run, golden vectors, verify
 test-vectors/              Cross-language golden digest vectors
 goldsky/                   Goldsky pipeline that feeds the alerts
 deployments/testnet.json   Public Testnet IDs, WASM hashes and the recorded run (no secrets)
-AGENTS.md                  Contract entrypoints, error codes and environment reference
 ```
 
 ## License
