@@ -50,15 +50,7 @@ export function RecoverVaultCard({
   };
 
   return (
-    <div className="space-y-2 rounded-2xl border-2 border-[#0E1B33] bg-white p-4 shadow-[0_5px_0_#0E1B33]">
-      <div className="flex items-center gap-1.5">
-        <KeyRound className="h-4 w-4 shrink-0 text-[#C93829]" aria-hidden="true" />
-        <h3 className="font-display text-base font-bold text-[#0E1B33]">Lost your device?</h3>
-      </div>
-      <p className="text-[11px] leading-snug text-[#0E1B33]/75">
-        Load your rescue key file to open that vault here and pull the cord. The key stays on this device.
-      </p>
-      {error && <p className="text-[11px] font-semibold text-[#C93829]">{error}</p>}
+    <div className="text-center">
       <input
         ref={inputRef}
         type="file"
@@ -74,10 +66,22 @@ export function RecoverVaultCard({
         type="button"
         disabled={busy}
         onClick={() => inputRef.current?.click()}
-        className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border-2 border-[#0E1B33] bg-white px-3 py-1.5 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] disabled:opacity-50"
+        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-2 text-xs text-[#0E1B33] disabled:opacity-50"
       >
-        {busy ? 'Checking on Testnet…' : 'Recover with rescue key file'}
+        <KeyRound className="h-4 w-4 shrink-0 text-[#C93829]" aria-hidden="true" />
+        {busy ? (
+          'Checking on Testnet…'
+        ) : (
+          <span>
+            Lost your device? <span className="font-bold underline">Recover with rescue key file</span>
+          </span>
+        )}
       </button>
+      {error && (
+        <p role="alert" className="text-[11px] font-semibold text-[#C93829]">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

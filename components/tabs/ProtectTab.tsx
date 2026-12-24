@@ -637,17 +637,6 @@ export function ProtectTab({
           </div>
         )}
 
-        {wallet && step === 'create' && !pendingRescue && (
-          <RecoverVaultCard
-            ownerAddress={wallet.address}
-            onRecovered={(vault) => {
-              saveVaultForWallet(wallet.address, vault);
-              setSavedVaults(getSavedVaultsForWallet(wallet.address));
-              selectExistingSavedVault(vault);
-            }}
-          />
-        )}
-
         {/* Unfunded Testnet account warning (shown before Create / Deposit) */}
         {wallet && accountStatus === 'unfunded' && !pendingRescue && (
           <FriendbotFundingCard
@@ -1071,6 +1060,17 @@ export function ProtectTab({
             onGoDeposit={() => setStep('deposit')}
             onLiveStateChange={setDashboardLiveState}
             onReceipt={onReceipt}
+          />
+        )}
+
+        {wallet && step === 'create' && !pendingRescue && (
+          <RecoverVaultCard
+            ownerAddress={wallet.address}
+            onRecovered={(vault) => {
+              saveVaultForWallet(wallet.address, vault);
+              setSavedVaults(getSavedVaultsForWallet(wallet.address));
+              selectExistingSavedVault(vault);
+            }}
           />
         )}
 
