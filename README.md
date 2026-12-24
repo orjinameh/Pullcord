@@ -91,15 +91,6 @@ The **Proofs** drawer lists your transactions with explorer links and keeps them
 
 If the server has no sponsor key, the app falls back to **Verified Replay**: a clearly labelled, read-only replay of the recorded run in `deployments/testnet.json`. The hosted app runs in live mode.
 
-### What might surprise you
-
-- **A new browser cannot send at first.** The device key stays in the browser that made it. After recovery you can pull the cord from the new one. To start sending there without freezing, open **Device key** and choose *Replace device key* with your rescue key file (or *Export* the key on the old browser and *Import* it, then delete the file). Replace is off while transfers are queued, because a key change does not cancel them.
-- **Queued transfers do not send themselves.** After the hold time, press *Send now*.
-- **The daily limit counts instant payments only.** Queued transfers are controlled by the delay and the cord.
-- **Queued transfers do not reserve funds.** If you queue more than the vault holds, the transfer that no longer fits fails when you send it.
-- **The allowlist is chosen when you create the vault.** The contract lets the rescue key change it, but the app has no screen for that yet.
-- **The app limits sponsored requests.** The faucet gives up to 100 tUSDC per request, 3 requests per hour per wallet; vault creation is capped at 5 per hour per wallet. There are also per-network limits.
-
 ## On-chain proof
 
 Network: Stellar Testnet, Protocol 30, `https://soroban-testnet.stellar.org`. The contract IDs and the scripted run come from [`deployments/testnet.json`](deployments/testnet.json), recorded by [`scripts/deploy-testnet.ts`](scripts/deploy-testnet.ts) and [`scripts/e2e-testnet.ts`](scripts/e2e-testnet.ts). The live-app transactions were made by hand in the hosted app.
@@ -124,7 +115,8 @@ Created, spent from, queued, settled, frozen and reopened (2026-12-24). The cord
 | 12-24 11:54 | `pull_cord`: vault frozen and swept | [`120b9a87…1661`](https://stellar.expert/explorer/testnet/tx/120b9a8781a1360b1da064c87f73d1ae336e30973f36ef51f13e40024f8f1661) |
 | 12-24 11:54 | `rotate_hot_key` with `unfreeze = true`: reopened with a new device key | [`422c13cc…07e1`](https://stellar.expert/explorer/testnet/tx/422c13cc8bfb1a87c9d3cffb567565ddb0853bd35bad04530c1f311d29c807e1) |
 
-#### 2. Alerts and Send now
+<details>
+<summary><b>2. Alerts and Send now</b></summary>
 
 [`CDEJBTBDLMQSD6OHV26YGF3LLECWSTQDH3OET2BVZGNWC7YVFQKXZWRR`](https://stellar.expert/explorer/testnet/contract/CDEJBTBDLMQSD6OHV26YGF3LLECWSTQDH3OET2BVZGNWC7YVFQKXZWRR)
 
@@ -141,7 +133,10 @@ An earlier freeze and unfreeze, then payments that produced the [Telegram alerts
 | 12-24 19:39 | `rotate_hot_key` on the active vault: *Replace device key*, no freeze | [`8522abec…cfe0`](https://stellar.expert/explorer/testnet/tx/8522abec950653b4c965f2cb5d40b08a3f99dfd855c86a1c177f0b1f3b81cfe0) |
 | 12-24 19:41 | `spend_fast`: 10 tUSDC signed by the new device key | [`510890f2…1c60`](https://stellar.expert/explorer/testnet/tx/510890f2e3ce015d7f82b7709499d5273263bcf2c8a2db477cbec0ff6e311c60) |
 
-#### 3. Cancelling queued transfers
+</details>
+
+<details>
+<summary><b>3. Cancelling queued transfers</b></summary>
 
 [`CAS5MVM2WAUSJUZ7I2KRNGROHB5PVEUPVF4OIGSV77DACCHGC3WAMHRQ`](https://stellar.expert/explorer/testnet/contract/CAS5MVM2WAUSJUZ7I2KRNGROHB5PVEUPVF4OIGSV77DACCHGC3WAMHRQ)
 
@@ -154,7 +149,10 @@ The cord cancels one queued transfer at a time; the second is cancelled before u
 | 12-23 | `pull_cord`: cancels #1 and freezes | [`518cd91f…f833`](https://stellar.expert/explorer/testnet/tx/518cd91f37ddb0458d7fa4c17d964b7dae9265311a469ac4bfbb0725d203f833) |
 | 12-23 21:36 | `pull_cord`: cancels #2 | [`5b13ebc9…a00d`](https://stellar.expert/explorer/testnet/tx/5b13ebc93a7d924b2abacfe2e39494362e2e9b955ea5456840cad82a399ea00d) |
 
-#### 4. A trusted address
+</details>
+
+<details>
+<summary><b>4. A trusted address</b></summary>
 
 [`CCVHY7UBOMTOQIKFX6Q4B2T2VOORORHISFDCBDROQSZIRCDPGVKERWH5`](https://stellar.expert/explorer/testnet/contract/CCVHY7UBOMTOQIKFX6Q4B2T2VOORORHISFDCBDROQSZIRCDPGVKERWH5)
 
@@ -164,6 +162,8 @@ A payment above the fast cap leaves at once when the recipient is on the allowli
 |---|---|---|
 | 12-24 14:29 | `init`: 50 tUSDC fast cap, 200 daily, one allowlisted address | [`c734be63…452a`](https://stellar.expert/explorer/testnet/tx/c734be63e5c0016a50c87734bc52ff306b7cf7b55cb3c7ae66dce7d5f480452a) |
 | 12-24 14:37 | `spend_fast`: 60 tUSDC to the allowlisted address, sent instantly | [`6eaf19e2…d9f9`](https://stellar.expert/explorer/testnet/tx/6eaf19e200ded5e4e9e5c7e67cb1c203f54eaddf7aefa2d0560bf9b1645ed9f9) |
+
+</details>
 
 ### Contracts and hashes
 
@@ -273,11 +273,15 @@ SHA-256("PULLCORD_V1:" || network_id || contract_id (XDR) || action_tag || nonce
 
 ## Known limits
 
+- **A new browser cannot send at first.** The device key stays in the browser that made it. After recovery you can pull the cord from the new one. To start sending there without freezing, open **Device key** and choose *Replace device key* with your rescue key file (or *Export* the key on the old browser and *Import* it, then delete the file). Replace is off while transfers are queued, because a key change does not cancel them.
+- **The holding delay is set when the vault is created.** The form defaults to 1 hour (minimum 10 seconds); choose 60 seconds for a quick test. Once the delay has passed, anyone can send the settle transaction, so the delay is the owner's window to react. Nothing sends itself: after the delay, press *Send now*.
+- **Queued transfers do not reserve funds.** If you queue more than the vault holds, the transfer that no longer fits fails when you send it.
+- **The daily cap counts instant payments only, per UTC day** (not a rolling 24 hours). Queued transfers are controlled by the delay and the cord.
 - **One cancel per cord.** `pull_cord` cancels one queued transfer per call. Other queued transfers cannot settle while the vault is frozen (`settle_queued` rejects frozen vaults), and the unfreeze flow cancels them before reopening it.
 - **Unfreezing needs the rescue key.** A frozen vault stays frozen until the owner runs a rescue-signed `rotate_hot_key`. The app first cancels every open queued transfer (one signature each), then installs a new device key. It refuses to unfreeze if it cannot read every queued transfer, and it reads at most 200.
+- **The allowlist is chosen when you create the vault.** The contract lets the rescue key change it, but the app has no screen for that yet.
 - **Alerts are best-effort.** They depend on Goldsky, the app and Telegram being up, and they warn you without stopping anything: the holding-lane delay and the cord do that. A fast-lane spend has already happened when its alert arrives. The app stores the Telegram chat ID and the vault it is connected to.
-- **The holding delay is set when the vault is created.** The form defaults to 1 hour (minimum 10 seconds); choose 60 seconds for a quick test. Once the delay has passed, anyone can send the settle transaction, so the delay is the owner's window to react.
-- **Daily cap is per UTC day**, not a rolling 24 hours.
+- **The app limits sponsored requests.** The faucet gives up to 100 tUSDC per request, 3 requests per hour per wallet; vault creation is capped at 5 per hour per wallet. There are also per-network limits.
 - **The fee sponsor is a trusted relay for liveness, not for safety.** If it is down, you cannot submit through the app; it can never forge a rescue signature or redirect funds.
 - **Without Redis, rate limits and proof-of-work replay tracking are per server instance.** On serverless hosting they reset when an instance restarts, so they are best-effort protection for the Testnet sponsor, not a guarantee.
 - **The outer transaction is an ordinary Ed25519 transaction** paid by the sponsor. The ML-DSA-65 signature authorises the vault action, not the transaction envelope.
