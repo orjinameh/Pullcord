@@ -336,6 +336,25 @@ export async function sendFromVault(params: {
   };
 }
 
+/** Completes a queued transfer whose delay has passed. The contract accepts this from anyone. */
+export async function settleTransfer(vault: SavedVaultMeta, pendingId: number): Promise<TxProof> {
+  const res = await fetch('/api/relay/submit', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      sessionToken: vault.relayToken,
+      contractId: vault.vaultId,
+      fn: 'settle_queued',
+      args: [relayArgU64(pendingId)],
+    }),
+  });
+  const proof = (await res.json()) as TxProof & { message?: string };
+  if (!res.ok || !proof.ok) {
+    throw new Error(proof.message || proof.errorMessage || proof.errorCode || 'Could not complete the transfer.');
+  }
+  return proof;
+}
+
 export async function pullVaultCord(params: {
   client: PullCordClient;
   vault: SavedVaultMeta;

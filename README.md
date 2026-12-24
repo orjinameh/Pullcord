@@ -70,7 +70,7 @@ The server creates throwaway keys, a fresh vault and a clean Safe Haven, funds t
 4. **Download the rescue key file** and keep it offline.
 5. **Deposit** tUSDC from your wallet. You sign this transaction and pay its fee.
 6. **Connect alerts** with *Get Telegram alerts*.
-7. **Send** from the vault with the device key, and **pull the cord** by uploading the rescue key file and naming a Safe Haven address (and, optionally, a pending transfer to cancel).
+7. **Send** from the vault with the device key (a large transfer waits, then completes with *Send now*), and **pull the cord** by uploading the rescue key file and naming a Safe Haven address (and, optionally, a pending transfer to cancel).
 8. **Unfreeze** when you are safe again: load the rescue key file, and the app cancels any open queued transfers and rotates to a new device key.
 
 The **Proofs** drawer lists your transactions with explorer links and keeps them in this browser (local storage), so a refresh does not lose them. From the drawer you can print a **Rescue Card** with your vault ID and the rescue key's fingerprint. It never contains the key itself.

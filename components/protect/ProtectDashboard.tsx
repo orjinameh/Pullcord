@@ -30,7 +30,7 @@ import {
   saveDeviceKey,
   type SavedVaultMeta,
 } from '@/lib/device-keys';
-import { DEFAULT_EXPLORER_URL, pullVaultCord, sendFromVault } from '@/lib/protect-client';
+import { DEFAULT_EXPLORER_URL, pullVaultCord, sendFromVault, settleTransfer } from '@/lib/protect-client';
 import type { UnfreezeResult } from '@/lib/protect-client';
 import { AlertsCard } from '@/components/protect/AlertsCard';
 import { UnfreezeCard } from '@/components/protect/UnfreezeCard';
@@ -287,6 +287,37 @@ export function ProtectDashboard({
       setSendError(err instanceof Error ? err.message : 'Transfer could not be submitted.');
     } finally {
       setSendBusy(false);
+    }
+  };
+
+  const [settlingId, setSettlingId] = useState<number | null>(null);
+  const [settleError, setSettleError] = useState<string | null>(null);
+
+  const handleSettle = async (id: number) => {
+    setSettlingId(id);
+    setSettleError(null);
+    try {
+      const proof = await settleTransfer(vault, id);
+      if (proof.txHash) {
+        const url = proof.explorerUrl || explorerTxUrl(DEFAULT_EXPLORER_URL, proof.txHash);
+        appendTx({ id: proof.txHash, label: `Completed queued transfer #${id}`, txHash: proof.txHash, explorerUrl: url });
+        onReceipt?.({
+          id: `protect:${proof.txHash}`,
+          source: 'protect',
+          vaultId: vault.vaultId,
+          title: `Completed queued transfer #${id}`,
+          status: 'confirmed',
+          txHash: proof.txHash,
+          ledger: proof.ledger ?? null,
+          explorerUrl: url,
+          timestamp: new Date().toISOString(),
+        });
+      }
+      await fetchLive();
+    } catch (err) {
+      setSettleError(err instanceof Error ? err.message : 'Could not complete the transfer.');
+    } finally {
+      setSettlingId(null);
     }
   };
 
@@ -568,6 +599,7 @@ export function ProtectDashboard({
               <Clock className="h-3.5 w-3.5 text-[#FF5A47]" aria-hidden="true" />
               Transfers in holding lane
             </div>
+            {settleError && <p className="text-[11px] font-semibold text-[#C93829]">{settleError}</p>}
             {activePending.map((item) => {
               const driftAdjustedNow = Math.max(nowSec, ledgerNow);
               const secsLeft = item.executeAfter - driftAdjustedNow;
@@ -584,9 +616,21 @@ export function ProtectDashboard({
                       to {shortenAddress(item.to)}
                     </span>
                   </div>
-                  <span className="font-mono text-[11px] font-bold text-[#C93829]">
-                    {formatCountdown(secsLeft)}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] font-bold text-[#C93829]">
+                      {formatCountdown(secsLeft)}
+                    </span>
+                    {secsLeft <= 0 && !isFrozen && (
+                      <button
+                        type="button"
+                        disabled={settlingId !== null}
+                        onClick={() => void handleSettle(item.id)}
+                        className="inline-flex min-h-[44px] items-center rounded-xl border-2 border-[#0E1B33] bg-white px-3 text-xs font-bold text-[#0E1B33] shadow-[0_2px_0_#0E1B33] disabled:opacity-50 sm:min-h-[32px]"
+                      >
+                        {settlingId === item.id ? 'Sending…' : 'Send now'}
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })}
