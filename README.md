@@ -95,6 +95,8 @@ Run by hand from the hosted app, with the sponsor paying the fees.
 | same | Cancel #2 before unfreezing (ledger 6407631) | [`5b13ebc9…a00d`](https://stellar.expert/explorer/testnet/tx/5b13ebc93a7d924b2abacfe2e39494362e2e9b955ea5456840cad82a399ea00d) |
 | `CDEJ…ZWRR` | Fast-lane payment of 19 tUSDC, shown in the [alert screenshot](#telegram-alerts) | [`d84c6052…6be6`](https://stellar.expert/explorer/testnet/tx/d84c60529a9bd21ce1262c853046e312798be2a04384ea73e08bf44cf1d96be6) |
 | same | Queue a 60 tUSDC transfer, also in the screenshot | [`b709f1a2…dc2f`](https://stellar.expert/explorer/testnet/tx/b709f1a2f206ab73e8c5e9cb8b05a07a039acc9e749ff717eaa099b64eb8dc2f) |
+| `CDEJ…ZWRR` | Complete queued transfer #1 with *Send now* (`settle_queued`) | [`792572c5…915c`](https://stellar.expert/explorer/testnet/tx/792572c527360d0c46e83e406fc6b03222297896d7c106ca748248083b6d915c) |
+| `CDEJ…ZWRR` | Complete queued transfer #2 with *Send now* (`settle_queued`) | [`7ab67813…74cb`](https://stellar.expert/explorer/testnet/tx/7ab67813ddca619506bd771f9bc7aea05e67d2be6c07f369c2df67e5b6ba74cb) |
 
 ### Contracts and hashes
 
