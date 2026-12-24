@@ -95,22 +95,53 @@ If the server has no sponsor key, the app falls back to **Verified Replay**: a c
 
 Network: Stellar Testnet, Protocol 30, `https://soroban-testnet.stellar.org`. The contract IDs and the scripted run come from [`deployments/testnet.json`](deployments/testnet.json), recorded by [`scripts/deploy-testnet.ts`](scripts/deploy-testnet.ts) and [`scripts/e2e-testnet.ts`](scripts/e2e-testnet.ts). The live-app transactions were made by hand in the hosted app.
 
-### Freeze and recovery through the live app
+### Live app, vault by vault
 
 Run by hand from the hosted app, with the sponsor paying the fees.
 
-| Vault | Step | Transaction |
+#### 1. The whole cycle in one vault
+
+[`CAOBTNGU7GL4RIPGRYTZGEMS466DGASWTLFF47HVNENQKD3XZIPECF6Y`](https://stellar.expert/explorer/testnet/contract/CAOBTNGU7GL4RIPGRYTZGEMS466DGASWTLFF47HVNENQKD3XZIPECF6Y)
+
+Created, spent from, queued, settled, frozen and reopened (2026-12-24).
+
+| When (UTC) | Step | Transaction |
 |---|---|---|
-| `CDEJBTBDLMQSD6OHV26YGF3LLECWSTQDH3OET2BVZGNWC7YVFQKXZWRR` | Pull the cord (`pull_cord`): vault frozen (2026-12-20, ledger 6346983) | [`46af2306…80de`](https://stellar.expert/explorer/testnet/tx/46af2306a1989226bb0353bf83db7b8ea804e46b43417de3eca12c13b8e880de) |
-| same | Unfreeze with the rescue key (`rotate_hot_key`, `unfreeze = true`), (2026-12-23, ledger 6407636) | [`7ea484f7…a0b8`](https://stellar.expert/explorer/testnet/tx/7ea484f74a9115327e798a7724cd792db571e024b1f49f69f67cd4bd7929a0b8) |
-| `CAS5MVM2WAUSJUZ7I2KRNGROHB5PVEUPVF4OIGSV77DACCHGC3WAMHRQ` | Queue a 60 tUSDC transfer, pending #1 (ledger 6403440) | [`f4fe674f…8e38`](https://stellar.expert/explorer/testnet/tx/f4fe674fff5560adcf76fec401272e68ccb33ba732b892c04e70b12a64fb8e38) |
-| same | Queue a second transfer, pending #2 (ledger 6403443) | [`b1c31f0b…4ff5`](https://stellar.expert/explorer/testnet/tx/b1c31f0b7914ca20b1f2d8a45cb06aee395183791adc55881f575fd272ea4ff5) |
-| same | Pull the cord, cancelling #1 (ledger 6403448) | [`518cd91f…f833`](https://stellar.expert/explorer/testnet/tx/518cd91f37ddb0458d7fa4c17d964b7dae9265311a469ac4bfbb0725d203f833) |
-| same | Cancel #2 before unfreezing (ledger 6407631) | [`5b13ebc9…a00d`](https://stellar.expert/explorer/testnet/tx/5b13ebc93a7d924b2abacfe2e39494362e2e9b955ea5456840cad82a399ea00d) |
-| `CDEJ…ZWRR` | Fast-lane payment of 19 tUSDC, shown in the [alert screenshot](#telegram-alerts) | [`d84c6052…6be6`](https://stellar.expert/explorer/testnet/tx/d84c60529a9bd21ce1262c853046e312798be2a04384ea73e08bf44cf1d96be6) |
-| same | Queue a 60 tUSDC transfer, also in the screenshot | [`b709f1a2…dc2f`](https://stellar.expert/explorer/testnet/tx/b709f1a2f206ab73e8c5e9cb8b05a07a039acc9e749ff717eaa099b64eb8dc2f) |
-| `CDEJ…ZWRR` | Complete queued transfer #1 with *Send now* (`settle_queued`) | [`792572c5…915c`](https://stellar.expert/explorer/testnet/tx/792572c527360d0c46e83e406fc6b03222297896d7c106ca748248083b6d915c) |
-| `CDEJ…ZWRR` | Complete queued transfer #2 with *Send now* (`settle_queued`) | [`7ab67813…74cb`](https://stellar.expert/explorer/testnet/tx/7ab67813ddca619506bd771f9bc7aea05e67d2be6c07f369c2df67e5b6ba74cb) |
+| 12-24 06:19 | Deploy the vault contract | [`59050668…a749`](https://stellar.expert/explorer/testnet/tx/590506685511f33661fa21d9efb747a4ecdc2031429dc2f840424cfd63bea749) |
+| 12-24 06:19 | `init`: 30 tUSDC fast cap, 2,000 daily, 60 s hold (a test setting) | [`145675e0…f2b2`](https://stellar.expert/explorer/testnet/tx/145675e02b801e85a4b5906b271b9744898ab70c8dc519403d43a6a29b55f2b2) |
+| 12-24 06:21 | `spend_fast`: 10 tUSDC leaves at once | [`dc7be4a8…6846`](https://stellar.expert/explorer/testnet/tx/dc7be4a82ac088ee056535fb267a1158f83e64957e0e149a7030a9e01e476846) |
+| 12-24 06:21 | `queue_transfer`: 31 tUSDC, over the fast cap, pending #1 | [`565abd43…1e84`](https://stellar.expert/explorer/testnet/tx/565abd43a65764e63e772d615fe92f74f214d380a91bd89d2729e23baa121e84) |
+| 12-24 06:22 | `settle_queued`: #1 completes after the hold | [`f3ecf554…05e3`](https://stellar.expert/explorer/testnet/tx/f3ecf554745ba23faea85e3e7f8f239b98b9c7e0fa46945d828f33c0ca4505e3) |
+| 12-24 11:54 | `pull_cord`: vault frozen and swept | [`120b9a87…1661`](https://stellar.expert/explorer/testnet/tx/120b9a8781a1360b1da064c87f73d1ae336e30973f36ef51f13e40024f8f1661) |
+| 12-24 11:54 | `rotate_hot_key` with `unfreeze = true`: reopened with a new device key | [`422c13cc…07e1`](https://stellar.expert/explorer/testnet/tx/422c13cc8bfb1a87c9d3cffb567565ddb0853bd35bad04530c1f311d29c807e1) |
+
+#### 2. Alerts and Send now
+
+[`CDEJBTBDLMQSD6OHV26YGF3LLECWSTQDH3OET2BVZGNWC7YVFQKXZWRR`](https://stellar.expert/explorer/testnet/contract/CDEJBTBDLMQSD6OHV26YGF3LLECWSTQDH3OET2BVZGNWC7YVFQKXZWRR)
+
+An earlier freeze and unfreeze, then payments that produced the [Telegram alerts](#telegram-alerts).
+
+| When (UTC) | Step | Transaction |
+|---|---|---|
+| 12-20 09:22 | `pull_cord`: vault frozen | [`46af2306…80de`](https://stellar.expert/explorer/testnet/tx/46af2306a1989226bb0353bf83db7b8ea804e46b43417de3eca12c13b8e880de) |
+| 12-23 21:37 | `rotate_hot_key` with `unfreeze = true` | [`7ea484f7…a0b8`](https://stellar.expert/explorer/testnet/tx/7ea484f74a9115327e798a7724cd792db571e024b1f49f69f67cd4bd7929a0b8) |
+| 12-24 | `spend_fast`: 19 tUSDC (in the alert screenshot) | [`d84c6052…6be6`](https://stellar.expert/explorer/testnet/tx/d84c60529a9bd21ce1262c853046e312798be2a04384ea73e08bf44cf1d96be6) |
+| 12-24 | `queue_transfer`: 60 tUSDC, pending #2 (in the alert screenshot) | [`b709f1a2…dc2f`](https://stellar.expert/explorer/testnet/tx/b709f1a2f206ab73e8c5e9cb8b05a07a039acc9e749ff717eaa099b64eb8dc2f) |
+| 12-24 | `settle_queued`: #1, with *Send now* | [`792572c5…915c`](https://stellar.expert/explorer/testnet/tx/792572c527360d0c46e83e406fc6b03222297896d7c106ca748248083b6d915c) |
+| 12-24 | `settle_queued`: #2, with *Send now* | [`7ab67813…74cb`](https://stellar.expert/explorer/testnet/tx/7ab67813ddca619506bd771f9bc7aea05e67d2be6c07f369c2df67e5b6ba74cb) |
+
+#### 3. Cancelling queued transfers
+
+[`CAS5MVM2WAUSJUZ7I2KRNGROHB5PVEUPVF4OIGSV77DACCHGC3WAMHRQ`](https://stellar.expert/explorer/testnet/contract/CAS5MVM2WAUSJUZ7I2KRNGROHB5PVEUPVF4OIGSV77DACCHGC3WAMHRQ)
+
+The cord cancels one queued transfer at a time; the second is cancelled before unfreezing.
+
+| When (UTC) | Step | Transaction |
+|---|---|---|
+| 12-23 | `queue_transfer`: 60 tUSDC, pending #1 | [`f4fe674f…8e38`](https://stellar.expert/explorer/testnet/tx/f4fe674fff5560adcf76fec401272e68ccb33ba732b892c04e70b12a64fb8e38) |
+| 12-23 | `queue_transfer`: second transfer, pending #2 | [`b1c31f0b…4ff5`](https://stellar.expert/explorer/testnet/tx/b1c31f0b7914ca20b1f2d8a45cb06aee395183791adc55881f575fd272ea4ff5) |
+| 12-23 | `pull_cord`: cancels #1 and freezes | [`518cd91f…f833`](https://stellar.expert/explorer/testnet/tx/518cd91f37ddb0458d7fa4c17d964b7dae9265311a469ac4bfbb0725d203f833) |
+| 12-23 21:36 | `pull_cord`: cancels #2 | [`5b13ebc9…a00d`](https://stellar.expert/explorer/testnet/tx/5b13ebc93a7d924b2abacfe2e39494362e2e9b955ea5456840cad82a399ea00d) |
 
 ### Contracts and hashes
 
