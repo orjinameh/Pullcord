@@ -4,9 +4,25 @@
 
 [![CI](https://github.com/orjinameh/Pullcord/actions/workflows/ci.yml/badge.svg)](https://github.com/orjinameh/Pullcord/actions/workflows/ci.yml)
 
-Live app: **https://pullcord-bay.vercel.app** (Stellar Testnet)
+Live app: **https://pullcord-bay.vercel.app** · Stellar Testnet · not audited
 
-If the key you use every day is stolen, the thief normally gets everything. PullCord is a Soroban vault that makes that key weak on purpose. It can make small payments instantly, but anything large has to wait in a **holding lane** where the owner can cancel it. A separate, offline **post-quantum ML-DSA-65 rescue key** can then **pull the cord**: cancel the queued theft, freeze the stolen key, and sweep the vault's whole token balance to a clean Safe Haven, all in one transaction. **Telegram alerts** tell the owner when money moves, so they know when to pull it.
+**What happens when the key on your phone is stolen?** With an ordinary wallet, the thief can send everything before you even notice.
+
+With money kept in a PullCord vault, small payments stay instant, but a large one has to wait. You get a Telegram alert, and an offline **rescue key** lets you **pull the cord**: the queued transfer is cancelled, the stolen key is frozen and the vault is emptied into a safe address, all in one transaction.
+
+**Pay freely. Hold large transfers. Pull the cord when it matters.**
+
+![A thief queues a transfer, you get a Telegram alert, pull the cord, and the funds are swept to safety](docs/theft-story.svg)
+
+## Why PullCord
+
+- **Everyday use stays easy.** Payments inside your limits leave at once.
+- **You get time to react.** Larger transfers wait for a delay you choose.
+- **You find out.** A Telegram message reports money moving and keys changing.
+- **One action protects the rest.** Cancel, freeze and sweep happen together, not one at a time.
+- **You can act from another device.** The rescue key file reopens your vault anywhere.
+
+It protects the money **inside the vault**, not the rest of your wallet, and it does not undo a payment that has already left.
 
 **What it uses on Stellar**
 
@@ -16,8 +32,6 @@ If the key you use every day is stolen, the thief normally gets everything. Pull
 - **Stellar Wallets Kit** (Albedo, Freighter) and **sponsored fees**, so a drained XLM balance cannot block a rescue.
 
 Built for **Stellar Hacks: Full Orbit**. Development began on 2026-12-19; the first Testnet deployment is timestamped `2026-12-19T09:30:12Z` in [`deployments/testnet.json`](deployments/testnet.json).
-
-![A thief queues a transfer, you get a Telegram alert, pull the cord, and the funds are swept to safety](docs/theft-story.svg)
 
 ## For judges: four ways in
 
