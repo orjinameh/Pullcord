@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronDown,
   AlertTriangle,
   ArrowUpRight,
   Check,
@@ -903,11 +904,18 @@ export function ProtectDashboard({
         onToggle={(e) => setDeviceKeyOpen(e.currentTarget.open)}
         className="rounded-2xl border-2 border-[#0E1B33] bg-[#EEF3F8] px-4 text-xs shadow-[0_3px_0_#0E1B33]"
       >
-        <summary className="flex min-h-[44px] cursor-pointer items-center gap-2 font-bold text-[#0E1B33]">
+        <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 font-bold text-[#0E1B33] [&::-webkit-details-marker]:hidden">
           <KeyRound className="h-4 w-4 shrink-0 text-[#3B4B7A]" aria-hidden="true" />
           Device key
           <span className={deviceKey ? 'text-[#0A7C6E]' : 'text-[#C93829]'}>
             {!deviceKeyChecked ? '(checking…)' : deviceKey ? '(saved on this browser)' : '(missing on this browser)'}
+          </span>
+          <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-[11px] text-[#3B4B7A]">
+            {deviceKeyOpen ? 'Hide' : 'Show'}
+            <ChevronDown
+              className={`h-4 w-4 transition-transform ${deviceKeyOpen ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
           </span>
         </summary>
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
