@@ -128,7 +128,7 @@ Created, spent from, queued, settled, frozen and reopened (2026-12-24). The cord
 
 [`CDEJBTBDLMQSD6OHV26YGF3LLECWSTQDH3OET2BVZGNWC7YVFQKXZWRR`](https://stellar.expert/explorer/testnet/contract/CDEJBTBDLMQSD6OHV26YGF3LLECWSTQDH3OET2BVZGNWC7YVFQKXZWRR)
 
-An earlier freeze and unfreeze, then payments that produced the [Telegram alerts](#telegram-alerts).
+An earlier freeze and unfreeze, then payments that produced the [Telegram alerts](#telegram-alerts), and later a device key replacement.
 
 | When (UTC) | Step | Transaction |
 |---|---|---|
@@ -138,6 +138,8 @@ An earlier freeze and unfreeze, then payments that produced the [Telegram alerts
 | 12-24 | `queue_transfer`: 60 tUSDC, pending #2 (in the alert screenshot) | [`b709f1a2…dc2f`](https://stellar.expert/explorer/testnet/tx/b709f1a2f206ab73e8c5e9cb8b05a07a039acc9e749ff717eaa099b64eb8dc2f) |
 | 12-24 | `settle_queued`: #1, with *Send now* | [`792572c5…915c`](https://stellar.expert/explorer/testnet/tx/792572c527360d0c46e83e406fc6b03222297896d7c106ca748248083b6d915c) |
 | 12-24 | `settle_queued`: #2, with *Send now* | [`7ab67813…74cb`](https://stellar.expert/explorer/testnet/tx/7ab67813ddca619506bd771f9bc7aea05e67d2be6c07f369c2df67e5b6ba74cb) |
+| 12-24 19:39 | `rotate_hot_key` on the active vault: *Replace device key*, no freeze | [`8522abec…cfe0`](https://stellar.expert/explorer/testnet/tx/8522abec950653b4c965f2cb5d40b08a3f99dfd855c86a1c177f0b1f3b81cfe0) |
+| 12-24 19:41 | `spend_fast`: 10 tUSDC signed by the new device key | [`510890f2…1c60`](https://stellar.expert/explorer/testnet/tx/510890f2e3ce015d7f82b7709499d5273263bcf2c8a2db477cbec0ff6e311c60) |
 
 #### 3. Cancelling queued transfers
 
