@@ -454,7 +454,13 @@ export function ProtectTab({
         setAccountStatus('unfunded');
         setDepositError(null);
       } else {
-        setDepositError(err instanceof Error ? err.message : 'Could not complete deposit.');
+        const message = err instanceof Error ? err.message : 'Could not complete deposit.';
+        // Token error #4 is InsufficientBalance.
+        setDepositError(
+          message.includes('Error(Contract, #4)')
+            ? 'Not enough tUSDC in your wallet. Tap Get test tUSDC first, or enter a smaller amount.'
+            : message,
+        );
       }
     } finally {
       setDepositBusy(false);
