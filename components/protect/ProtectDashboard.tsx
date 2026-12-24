@@ -32,6 +32,7 @@ import {
 } from '@/lib/device-keys';
 import { DEFAULT_EXPLORER_URL, pullVaultCord, sendFromVault } from '@/lib/protect-client';
 import type { UnfreezeResult } from '@/lib/protect-client';
+import { AlertsCard } from '@/components/protect/AlertsCard';
 import { UnfreezeCard } from '@/components/protect/UnfreezeCard';
 import type { StoredReceipt } from '@/lib/receipts';
 import { shortenAddress } from '@/lib/wallet';
@@ -440,6 +441,8 @@ export function ProtectDashboard({
           onUnfrozen={handleUnfrozen}
         />
       )}
+
+      {vault.relayToken && <AlertsCard relayToken={vault.relayToken} />}
 
       <div className="rounded-2xl border-2 border-[#0E1B33] bg-white p-4 shadow-[0_5px_0_#0E1B33]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0E1B33]/10 pb-3">

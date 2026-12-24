@@ -1,0 +1,46 @@
+# Watches Stellar Testnet for PullCord vault events and posts them to the app.
+# Every user has their own vault contract, so rows are matched by event name, not contract ID.
+# The app re-reads each event from Stellar RPC before sending anything.
+# Replace REPLACE_WITH_SECRET with GOLDSKY_WEBHOOK_SECRET when pasting into Goldsky. Never commit the real value.
+name: pullcord-alerts
+resource_size: s
+
+sources:
+  testnet_events:
+    type: dataset
+    dataset_name: stellar_testnet.events
+    version: 1.2.0
+    start_at: latest
+
+transforms:
+  vault_events:
+    type: sql
+    primary_key: id
+    sql: |
+      SELECT id, contract_id, transaction_hash, ledger_sequence, topics
+      FROM testnet_events
+      WHERE type = 'contract'
+        AND transaction_successful
+        AND (
+             topics LIKE '%fast_spend%'
+          OR topics LIKE '%AAAADwAAAApmYXN0X3NwZW5kAAA=%'
+          OR topics LIKE '%outflow_queued%'
+          OR topics LIKE '%AAAADwAAAA5vdXRmbG93X3F1ZXVlZAAA%'
+          OR topics LIKE '%outflow_settled%'
+          OR topics LIKE '%AAAADwAAAA9vdXRmbG93X3NldHRsZWQA%'
+          OR topics LIKE '%cord_pulled%'
+          OR topics LIKE '%AAAADwAAAAtjb3JkX3B1bGxlZAA=%'
+          OR topics LIKE '%hot_key_rotated%'
+          OR topics LIKE '%AAAADwAAAA9ob3Rfa2V5X3JvdGF0ZWQA%'
+          OR topics LIKE '%allowlist_updated%'
+          OR topics LIKE '%AAAADwAAABFhbGxvd2xpc3RfdXBkYXRlZAAAAA==%'
+        )
+
+sinks:
+  app_webhook:
+    type: webhook
+    from: vault_events
+    url: https://pullcord-bay.vercel.app/api/alerts/chain
+    one_row_per_request: true
+    headers:
+      x-pullcord-secret: REPLACE_WITH_SECRET
