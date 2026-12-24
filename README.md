@@ -103,7 +103,7 @@ Run by hand from the hosted app, with the sponsor paying the fees.
 
 [`CAOBTNGU7GL4RIPGRYTZGEMS466DGASWTLFF47HVNENQKD3XZIPECF6Y`](https://stellar.expert/explorer/testnet/contract/CAOBTNGU7GL4RIPGRYTZGEMS466DGASWTLFF47HVNENQKD3XZIPECF6Y)
 
-Created, spent from, queued, settled, frozen and reopened (2026-12-24).
+Created, spent from, queued, settled, frozen and reopened (2026-12-24). The cord was pulled from a second browser, after restoring the vault there with the rescue key file, so losing the original device does not stop the rescue.
 
 | When (UTC) | Step | Transaction |
 |---|---|---|
