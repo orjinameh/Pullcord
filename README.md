@@ -152,6 +152,17 @@ The cord cancels one queued transfer at a time; the second is cancelled before u
 | 12-23 | `pull_cord`: cancels #1 and freezes | [`518cd91f…f833`](https://stellar.expert/explorer/testnet/tx/518cd91f37ddb0458d7fa4c17d964b7dae9265311a469ac4bfbb0725d203f833) |
 | 12-23 21:36 | `pull_cord`: cancels #2 | [`5b13ebc9…a00d`](https://stellar.expert/explorer/testnet/tx/5b13ebc93a7d924b2abacfe2e39494362e2e9b955ea5456840cad82a399ea00d) |
 
+#### 4. A trusted address
+
+[`CCVHY7UBOMTOQIKFX6Q4B2T2VOORORHISFDCBDROQSZIRCDPGVKERWH5`](https://stellar.expert/explorer/testnet/contract/CCVHY7UBOMTOQIKFX6Q4B2T2VOORORHISFDCBDROQSZIRCDPGVKERWH5)
+
+A payment above the fast cap leaves at once when the recipient is on the allowlist.
+
+| When (UTC) | Step | Transaction |
+|---|---|---|
+| 12-24 14:29 | `init`: 50 tUSDC fast cap, 200 daily, one allowlisted address | [`c734be63…452a`](https://stellar.expert/explorer/testnet/tx/c734be63e5c0016a50c87734bc52ff306b7cf7b55cb3c7ae66dce7d5f480452a) |
+| 12-24 14:37 | `spend_fast`: 60 tUSDC to the allowlisted address, sent instantly | [`6eaf19e2…d9f9`](https://stellar.expert/explorer/testnet/tx/6eaf19e200ded5e4e9e5c7e67cb1c203f54eaddf7aefa2d0560bf9b1645ed9f9) |
+
 ### Contracts and hashes
 
 | Artifact | Value |
