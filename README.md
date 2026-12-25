@@ -38,7 +38,7 @@ Built for **Stellar Hacks: Full Orbit**. Development began on 2026-12-19; the fi
 | You want to… | Do this |
 |---|---|
 | See it work in 2 minutes, no wallet | Open the live app, **Demo** tab, three clicks: *hand the thief the key → pull the cord → try the stolen key again*. Successful transactions are real Testnet transactions with explorer links; the last attempt is rejected by the contract. |
-| Protect your own Testnet funds | **Protect** tab (set *Hold time* to 60 to avoid waiting an hour): connect Albedo or Freighter, get Testnet XLM and test tUSDC, create your vault, download the rescue key, deposit, connect Telegram alerts, then try the cord yourself. |
+| Protect your own Testnet funds | **Protect** tab (set *Hold time* to 60 to avoid waiting an hour): connect Albedo or Freighter (Varial), get Testnet XLM and test tUSDC, create your vault, download the rescue key, deposit, connect Telegram alerts, then try the cord yourself. |
 | Check the on-chain evidence | Contract IDs and transaction hashes are listed [below](#on-chain-proof). `npm run verify:testnet` re-checks every hash cited in this README against Testnet. |
 | Read or run the code | [Repository guide](#repository-guide), [Run it locally](#run-it-locally), `cargo test --workspace`. |
 
@@ -78,7 +78,7 @@ The server creates throwaway keys, a fresh vault and a clean Safe Haven, funds t
 
 ### Protect tab (your own wallet, Testnet)
 
-1. **Connect** with Albedo (no install needed, works on phones) or the Freighter extension (set it to Testnet) through Stellar Wallets Kit. The app was built and hand-tested on an iPad; desktop browsers have had less testing.
+1. **Connect** with Albedo (no install needed, works on phones) or the Freighter extension, now called Varial (set it to Testnet), through Stellar Wallets Kit. The app was built on an iPad and hand-tested there and in desktop Chrome with Varial.
 2. **Activate** the Testnet account with Friendbot and **mint** test tUSDC from the faucet.
 3. **Create your vault.** The server deploys and initialises it and pays the fee. Your browser generates the Ed25519 device key (kept in IndexedDB) and the ML-DSA-65 rescue key. Neither secret is sent to the server.
 4. **Download the rescue key file** and keep it offline.
