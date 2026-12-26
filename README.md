@@ -74,7 +74,7 @@ What it is not, today:
 - **Testnet only.** The token is a test token (`tUSDC`). Nothing here holds real value.
 - **A vault, not a drop-in for an existing account.** Funds must be deposited into the vault contract.
 - **Not audited.** It has unit tests and a live Testnet run, not a third-party review.
-- **Rescue key custody is yours.** If the rescue key file is lost, nobody can pull the cord. If it is stolen along with the hot key, the protection is gone.
+- **Rescue key custody is yours.** If the rescue key file is lost, nobody can pull the cord. If someone else gets it, they can empty the vault with it alone. The file is not password protected, so keep it off your everyday device, on a USB drive or in an encrypted password manager, with a second copy elsewhere, and never send it by email or chat.
 
 ## Try it live
 

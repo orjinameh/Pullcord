@@ -832,6 +832,15 @@ export function ProtectTab({
               </div>
             </div>
 
+            <div className="rounded-xl border-2 border-[#0E1B33] bg-[#FFF3D6] px-3 py-2.5 text-xs leading-relaxed text-[#0E1B33]">
+              <p className="font-bold">Where to keep it</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                <li>Move the file off this device, to a USB drive or an encrypted password manager.</li>
+                <li>Keep a second copy somewhere else, in case one is lost.</li>
+                <li>Never send it by email or chat, and never share it. Anyone who has this file can empty your vault.</li>
+              </ul>
+            </div>
+
             <div className="rounded-2xl border-2 border-[#0E1B33] bg-[#0E1B33] p-4 text-white shadow-[0_4px_0_#10B5A0]">
               <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-[#10B5A0]">
                 <span>PullCord Rescue Card</span>
