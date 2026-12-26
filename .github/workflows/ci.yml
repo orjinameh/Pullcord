@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - run: node --test scripts/relay-policy.test.mjs scripts/unfreeze-plan.test.mjs scripts/alerts.test.mjs scripts/recover.test.mjs
+      - run: node --test scripts/relay-policy.test.mjs scripts/unfreeze-plan.test.mjs scripts/alerts.test.mjs scripts/recover.test.mjs scripts/app-digests.test.mjs
       - run: npm run lint
       - run: npm run build
 
@@ -40,5 +40,5 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund && npm run build && npm test
         working-directory: packages/client
-      - run: npm install --no-audit --no-fund && npm test
+      - run: npm install --no-audit --no-fund && npm run build && npm test
         working-directory: apps/api
