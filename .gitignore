@@ -11,3 +11,6 @@ coverage/
 
 target/
 test_snapshots/
+dist/
+packages/*/package-lock.json
+apps/*/package-lock.json

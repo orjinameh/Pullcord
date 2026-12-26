@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@noble/post-quantum": "^0.7.1",
-    "@pullcord/client": "0.1.0",
+    "@pullcord/client": "file:../../packages/client",
     "@stellar/stellar-sdk": "^17.4.0",
     "dotenv": "^17.2.0",
     "fastify": "^5.5.0",

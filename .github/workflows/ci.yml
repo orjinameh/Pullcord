@@ -29,3 +29,16 @@ jobs:
       - run: node --test scripts/relay-policy.test.mjs scripts/unfreeze-plan.test.mjs scripts/alerts.test.mjs scripts/recover.test.mjs
       - run: npm run lint
       - run: npm run build
+
+  sdk:
+    name: SDK and relay tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund && npm run build && npm test
+        working-directory: packages/client
+      - run: npm install --no-audit --no-fund && npm test
+        working-directory: apps/api

@@ -61,7 +61,13 @@ Three lanes, enforced by the contract rather than by the app:
 
 ## Who it is for, and what it is not
 
-PullCord is for a person or a small team that keeps funds in one self-custody wallet and wants the thing every bank card has: a way to say *stop, that was not me* after the key is already stolen. The only protection a plain Stellar account has today is whatever the key holder can do before the thief acts.
+PullCord is for a person or a small team that keeps funds in one self-custody wallet and wants the thing every bank card has: a way to say *stop, that was not me* after the key is already stolen.
+
+### Why not just use multisig?
+
+Stellar accounts support multisig natively, and it stops a single stolen key from moving funds. If you are happy to sign every payment with a second key, it is a good choice.
+
+What it does not do by itself is treat payments by size. Account thresholds are set by type of operation, not by amount, so a small purchase and a transfer of everything need the same signatures. PullCord uses one key for small payments, makes large ones wait where you can see them, and keeps a second key offline for the day something goes wrong.
 
 What it is not, today:
 
@@ -304,6 +310,13 @@ Contracts:
 ```bash
 ./scripts/build.sh            # builds both contracts to wasm32v1-none
 cargo test --workspace
+```
+
+SDK and relay tests (each folder installs on its own):
+
+```bash
+(cd packages/client && npm install && npm run build && npm test)
+(cd apps/api && npm install && npm test)   # needs the SDK built first
 ```
 
 Requirements: Node 20+, Rust 1.93+ with the `wasm32v1-none` target, `stellar-cli` 30+ for building the contracts.
