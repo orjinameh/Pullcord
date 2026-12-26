@@ -79,10 +79,51 @@ export async function POST(req: Request) {
     );
   }
 
+  if (req.headers.get('accept')?.includes('application/x-ndjson')) {
+    return streamProvision(provisionInput);
+  }
+
   try {
     const session = await provisionDemoSession(provisionInput);
     return Response.json(session);
   } catch (error) {
     return errorJsonResponse(error);
   }
+}
+
+/** Same work, reported as one JSON line per stage so the demo can show real progress. */
+function streamProvision(input: Parameters<typeof provisionDemoSession>[0]): Response {
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (line: unknown) => {
+        try {
+          controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
+        } catch {
+          // The visitor left the page; let the setup finish quietly.
+        }
+      };
+      try {
+        const session = await provisionDemoSession(input, (step, total, label) =>
+          send({ type: 'stage', step, total, label }),
+        );
+        send({ type: 'done', session });
+      } catch (error) {
+        const body = (await errorJsonResponse(error).json()) as Record<string, unknown>;
+        send({ ...body, type: 'error' });
+      }
+      try {
+        controller.close();
+      } catch {
+        // Already closed by the client.
+      }
+    },
+  });
+  return new Response(stream, {
+    headers: {
+      'content-type': 'application/x-ndjson; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-accel-buffering': 'no',
+    },
+  });
 }

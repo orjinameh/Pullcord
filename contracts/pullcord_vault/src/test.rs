@@ -681,3 +681,162 @@ fn test_rotate_hot_key_with_mldsa_and_unfreeze() {
     assert!(vault.is_allowed(&thief));
     assert_eq!(vault.get_status().rescue_nonce, 3);
 }
+
+/// Small deterministic generator, so a failing sequence can be replayed from its seed.
+struct Rng(u64);
+
+impl Rng {
+    fn below(&mut self, n: u64) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0 % n
+    }
+}
+
+/// Mixed deposits, spends, queues, settles, cord pulls and unfreezes. After every step the tUSDC
+/// ever deposited must equal what is in the vault plus what was paid out or swept, and each call
+/// must succeed or fail as a simple model of the vault's rules predicts.
+#[test]
+fn test_no_tusdc_is_created_or_lost_across_mixed_sequences() {
+    const UNIT: i128 = 1_0000000;
+    let mut done = [0u32; 5]; // fast spends, queues, settles, cord pulls, unfreezes
+
+    for seed in [1u64, 7, 42, 2026] {
+        let s = setup();
+        let vault = PullCordVaultClient::new(&s.env, &s.vault_id);
+        let token = token::Client::new(&s.env, &s.token_id);
+        let mint = TestUsdcClient::new(&s.env, &s.token_id);
+        let merchant = Address::generate(&s.env);
+        let safe_haven = Address::generate(&s.env);
+        let mut rng = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+
+        let mut deposited = 5000 * UNIT; // minted by setup()
+        let mut balance = deposited;
+        let mut frozen = false;
+        let mut now = START_TS;
+        let mut day = now / 86_400;
+        let mut spent_today = 0i128;
+        let mut hot_nonce = 0u64;
+        let mut rescue_nonce = 0u64;
+        // (id, amount, execute_after, still open)
+        let mut queued: std::vec::Vec<(u64, i128, u64, bool)> = std::vec::Vec::new();
+
+        for step in 0..80 {
+            match rng.below(7) {
+                0 => {
+                    let amount = (1 + rng.below(300) as i128) * UNIT;
+                    mint.mint(&s.vault_id, &amount);
+                    deposited += amount;
+                    balance += amount;
+                }
+                1 => {
+                    let amount = (1 + rng.below(180) as i128) * UNIT;
+                    let trusted = rng.below(2) == 0;
+                    let to = if trusted { &s.allowed } else { &merchant };
+                    if now / 86_400 != day {
+                        day = now / 86_400;
+                        spent_today = 0;
+                    }
+                    let expected = !frozen
+                        && (amount <= FAST_CAP || trusted)
+                        && spent_today + amount <= DAILY_CAP
+                        && amount <= balance;
+                    let sig = sign_spend_digest(&s, &s.token_id, to, amount, hot_nonce);
+                    let ok = vault
+                        .try_spend_fast(&s.token_id, to, &amount, &hot_nonce, &sig)
+                        .is_ok();
+                    assert_eq!(ok, expected, "spend_fast, seed {seed} step {step}");
+                    if ok {
+                        hot_nonce += 1;
+                        spent_today += amount;
+                        balance -= amount;
+                        done[0] += 1;
+                    }
+                }
+                2 => {
+                    let amount = (1 + rng.below(2000) as i128) * UNIT;
+                    let sig = sign_queue_digest(&s, &s.token_id, &merchant, amount, hot_nonce);
+                    let res = vault.try_queue_transfer(
+                        &s.token_id,
+                        &merchant,
+                        &amount,
+                        &hot_nonce,
+                        &sig,
+                    );
+                    assert_eq!(res.is_ok(), !frozen, "queue_transfer, seed {seed} step {step}");
+                    if !frozen {
+                        let id = vault.get_status().next_pending_id - 1;
+                        queued.push((id, amount, now + DELAY, true));
+                        hot_nonce += 1;
+                        done[1] += 1;
+                    }
+                }
+                3 => {
+                    if queued.is_empty() {
+                        continue;
+                    }
+                    let i = rng.below(queued.len() as u64) as usize;
+                    let (id, amount, execute_after, open) = queued[i];
+                    let expected = !frozen && open && now >= execute_after && amount <= balance;
+                    let ok = vault.try_settle_queued(&id).is_ok();
+                    assert_eq!(ok, expected, "settle_queued, seed {seed} step {step}");
+                    if ok {
+                        queued[i].3 = false;
+                        balance -= amount;
+                        done[2] += 1;
+                    }
+                }
+                4 => {
+                    // Pull the cord now and then, not so often that nothing else can run.
+                    if rng.below(2) == 0 {
+                        continue;
+                    }
+                    let open = queued.iter().position(|q| q.3);
+                    let cancel = open.map(|i| queued[i].0);
+                    let sig = sign_pull_digest(
+                        &s,
+                        cancel,
+                        &s.token_id,
+                        &safe_haven,
+                        rescue_nonce,
+                        &s.rescue_sk,
+                        MLDSA_CONTEXT,
+                    );
+                    vault.pull_cord(&cancel, &s.token_id, &safe_haven, &rescue_nonce, &sig);
+                    if let Some(i) = open {
+                        queued[i].3 = false;
+                    }
+                    rescue_nonce += 1;
+                    balance = 0;
+                    frozen = true;
+                    done[3] += 1;
+                }
+                5 => {
+                    if !frozen {
+                        continue;
+                    }
+                    let sig = sign_rotate_digest(&s, &s.hot_pub, true, rescue_nonce, &s.rescue_sk);
+                    vault.rotate_hot_key(&s.hot_pub, &true, &rescue_nonce, &sig);
+                    rescue_nonce += 1;
+                    hot_nonce = 0;
+                    frozen = false;
+                    done[4] += 1;
+                }
+                _ => {
+                    now += 1 + rng.below(30_000);
+                    s.env.ledger().set_timestamp(now);
+                }
+            }
+
+            assert_eq!(token.balance(&s.vault_id), balance, "seed {seed} step {step}");
+            let out = token.balance(&merchant)
+                + token.balance(&s.allowed)
+                + token.balance(&safe_haven);
+            assert_eq!(balance + out, deposited, "seed {seed} step {step}");
+        }
+    }
+
+    // Guard against a sequence that only ever hits rejections.
+    assert!(done.iter().all(|&n| n > 0), "not every action ran: {done:?}");
+}

@@ -35,6 +35,7 @@ import {
 import { HomeTab } from '@/components/tabs/HomeTab';
 import { ProtectTab } from '@/components/tabs/ProtectTab';
 import { TryItTab } from '@/components/tabs/TryItTab';
+import type { SetupStage } from '@/components/DemoProgress';
 import { ProofsDrawer } from '@/components/ProofsDrawer';
 import { WalletModal } from '@/components/WalletModal';
 
@@ -79,6 +80,36 @@ function parseTabHash(hash: string): TabId {
   return 'home';
 }
 
+/** Reads the line-per-stage reply from `/api/demo/provision`. */
+async function readProvisionStream<T>(
+  body: ReadableStream<Uint8Array>,
+  onStage: (stage: SetupStage) => void,
+): Promise<T> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let firstAt = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    buffer += decoder.decode(value, { stream: !done });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      const message = JSON.parse(line);
+      if (message.type === 'stage') {
+        const stageAt = Date.now();
+        firstAt = firstAt || stageAt;
+        onStage({ step: message.step, total: message.total, label: message.label, firstAt, stageAt });
+      } else if (message.type === 'done') {
+        return message.session as T;
+      } else {
+        return { ...message, ok: false } as T;
+      }
+    }
+    if (done) throw new Error('The setup was interrupted before it finished. Please try again.');
+  }
+}
+
 export function PullCordApp() {
   const prefersReducedMotion = useReducedMotionSafe();
   const [activeTab, setActiveTab] = useState<TabId>('home');
@@ -95,6 +126,7 @@ export function PullCordApp() {
   const [runState, setRunState] = useState<RunState>(() => buildReplayInitialState());
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
+  const [setupStage, setSetupStage] = useState<SetupStage | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [proofsOpen, setProofsOpen] = useState(false);
@@ -268,14 +300,25 @@ export function PullCordApp() {
     setBusyLabel('Preparing live Testnet vaults…');
     const res = await fetch('/api/demo/provision', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
       body: JSON.stringify({ pow }),
     });
-    const data = (await res.json()) as DemoSession & {
+    type ProvisionReply = DemoSession & {
       ok?: boolean;
       errorCode?: string;
       message?: string;
     };
+    let data: ProvisionReply;
+    if (res.body && res.headers.get('content-type')?.includes('application/x-ndjson')) {
+      try {
+        data = await readProvisionStream<ProvisionReply>(res.body, setSetupStage);
+      } finally {
+        setSetupStage(null);
+      }
+    } else {
+      // Refusals (rate limit, proof of work, low sponsor) arrive as ordinary JSON.
+      data = (await res.json()) as ProvisionReply;
+    }
     if (!res.ok || data.ok === false || !data.contractIds?.pullCordVault) {
       if (data.errorCode === 'SponsorLow') {
         setSponsorLow(true);
@@ -785,6 +828,7 @@ export function PullCordApp() {
                 runState={runState}
                 busy={busy}
                 busyLabel={busyLabel}
+                setupStage={setupStage}
                 error={error}
                 onDismissError={() => setError(null)}
                 onStepOne={handleStepOne}

@@ -8,3 +8,6 @@ coverage/
 
 *.tsbuildinfo
 .vercel
+
+target/
+test_snapshots/

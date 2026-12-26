@@ -24,6 +24,7 @@ import {
   VaultIllustration,
   type VaultLampStatus,
 } from '@/components/illustrations';
+import { DemoProgress, type SetupStage } from '@/components/DemoProgress';
 import { formatTokenAmount } from '@/lib/pullcord/crypto';
 import type { RunState } from '@/lib/proof-model';
 
@@ -34,6 +35,7 @@ interface TryItTabProps {
   runState: RunState;
   busy: boolean;
   busyLabel: string | null;
+  setupStage: SetupStage | null;
   error: string | null;
   onDismissError: () => void;
   onStepOne: () => void;
@@ -55,6 +57,7 @@ export function TryItTab({
   runState,
   busy,
   busyLabel,
+  setupStage,
   error,
   onDismissError,
   onStepOne,
@@ -448,37 +451,38 @@ export function TryItTab({
       {/* Actions + balance chips */}
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-center gap-3">
-          {step === 0 && (
+          {busy && <DemoProgress label={busyLabel ?? 'Working on Testnet…'} stage={setupStage} />}
+          {step === 0 && !busy && (
             <button
               type="button"
               onClick={onStepOne}
               disabled={busy}
               className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#FF5A47] px-5 py-2.5 text-center text-sm font-bold text-white shadow-[0_4px_0_#0E1B33] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_#0E1B33] active:translate-y-0.5 active:shadow-[0_2px_0_#0E1B33] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FF5A47]/40 disabled:opacity-60 sm:w-auto sm:px-6"
             >
-              {busy ? busyLabel ?? 'Working on Testnet…' : '1. Hand the thief the key ($4,500)'}
+              1. Hand the thief the key ($4,500)
             </button>
           )}
-          {step === 1 && (
+          {step === 1 && !busy && (
             <button
               type="button"
               onClick={onStepTwo}
               disabled={busy}
               className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#FF5A47] px-5 py-2.5 text-center text-sm font-bold text-white shadow-[0_4px_0_#0E1B33] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_#0E1B33] active:translate-y-0.5 active:shadow-[0_2px_0_#0E1B33] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FF5A47]/40 disabled:opacity-60 sm:w-auto sm:px-6"
             >
-              {busy ? busyLabel ?? 'Signing ML-DSA-65…' : 'Pull the cord'}
+              Pull the cord
             </button>
           )}
-          {step === 2 && (
+          {step === 2 && !busy && (
             <button
               type="button"
               onClick={onStepThree}
               disabled={busy}
               className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#3B4B7A] px-5 py-2.5 text-center text-sm font-bold text-white shadow-[0_4px_0_#0E1B33] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_#0E1B33] active:translate-y-0.5 active:shadow-[0_2px_0_#0E1B33] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#3B4B7A]/40 disabled:opacity-60 sm:w-auto sm:px-6"
             >
-              {busy ? busyLabel ?? 'Testing stolen key…' : '3. Try the stolen key again ($5)'}
+              3. Try the stolen key again ($5)
             </button>
           )}
-          {step >= 3 && (
+          {step >= 3 && !busy && (
             <div className="inline-flex w-full flex-wrap items-center justify-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#10B5A0] px-4 py-2.5 text-center text-xs font-bold text-white shadow-[0_3px_0_#0E1B33] sm:w-auto sm:px-5 sm:text-sm">
               <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>All funds rescued — stolen key permanently rejected</span>

@@ -113,6 +113,7 @@ function resolveRescueKeypair(input: ProvisionInput): { kp: RescueKeypair; raw: 
 
 export async function provisionDemoSession(
   input: ProvisionInput = {},
+  onStage?: (step: number, total: number, label: string) => void,
 ): Promise<DemoSession> {
   const testUsdc = getTestUsdcContractId();
   const wasmHash = getPullCordWasmHash();
@@ -153,11 +154,16 @@ export async function provisionDemoSession(
     );
   }
 
+  // The last stage only runs when there is an initial spend to make.
+  const totalStages = initialSpendRaw > BigInt(0) ? 8 : 7;
+  const stage = (step: number, label: string) => onStage?.(step, totalStages, label);
+
   const sessionId = randomUUID();
   const oldAccount = Keypair.random();
   const thief = Keypair.random();
   const coffeeMerchant = Keypair.random().publicKey();
 
+  stage(1, 'Creating the demo accounts');
   const createAccounts = await submitClassicOps([
     Operation.createAccount({
       destination: oldAccount.publicKey(),
@@ -176,6 +182,7 @@ export async function provisionDemoSession(
     );
   }
 
+  stage(2, 'Deploying your PullCord vault');
   const deployVault = await createContractFromWasmHash({
     wasmHash,
     salt: randomBytes(32),
@@ -189,6 +196,7 @@ export async function provisionDemoSession(
   }
   const vaultId = deployVault.contractId;
 
+  stage(3, 'Deploying your Safe Haven');
   const deploySafeHaven = await createContractFromWasmHash({
     wasmHash,
     salt: randomBytes(32),
@@ -202,6 +210,7 @@ export async function provisionDemoSession(
   }
   const safeHavenId = deploySafeHaven.contractId;
 
+  stage(4, 'Setting the vault rules and keys');
   const initVault = await invokeContract({
     contractId: vaultId,
     fn: 'init',
@@ -222,6 +231,7 @@ export async function provisionDemoSession(
     );
   }
 
+  stage(5, 'Setting up the Safe Haven');
   const safeHavenHot = new Uint8Array(Keypair.random().rawPublicKey());
   const initSafeHaven = await invokeContract({
     contractId: safeHavenId,
@@ -244,6 +254,7 @@ export async function provisionDemoSession(
   }
 
   const fiveThousand = parseTokenAmount('5000', 7);
+  stage(6, 'Funding the standard wallet with test tUSDC');
   const mintOld = await invokeContract({
     contractId: testUsdc,
     fn: 'mint',
@@ -259,6 +270,7 @@ export async function provisionDemoSession(
       mintOld.errorMessage ?? 'Failed to mint tUSDC to old account',
     );
   }
+  stage(7, 'Funding the vault with test tUSDC');
   const mintVault = await invokeContract({
     contractId: testUsdc,
     fn: 'mint',
@@ -292,6 +304,7 @@ export async function provisionDemoSession(
       nonce: 0,
     };
     const sig = signHotAction(digestParams, hotKeypair);
+    stage(8, 'Making a first $15 fast-lane payment');
     const coffee = await invokeContract({
       contractId: vaultId,
       fn: 'spend_fast',
