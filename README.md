@@ -172,6 +172,22 @@ A payment above the fast cap leaves at once when the recipient is on the allowli
 
 </details>
 
+<details>
+<summary><b>5. Adding and removing a trusted address in the app</b></summary>
+
+[`CD2QQDS6RLUDX66OOUJPV7HJI6XF4EMEKMIJPNZUZPOMRUGGYYI22WBX`](https://stellar.expert/explorer/testnet/contract/CD2QQDS6RLUDX66OOUJPV7HJI6XF4EMEKMIJPNZUZPOMRUGGYYI22WBX)
+
+The same payment to the same address, before and after it is removed from the list. The fast cap on this vault is 5 tUSDC.
+
+| When (UTC) | Step | Transaction |
+|---|---|---|
+| 12-27 08:03 | `set_allowlist`: the address is added with the rescue key | [`95a99ca6…601b`](https://stellar.expert/explorer/testnet/tx/95a99ca624066d90aaaa62f2c73ad309e32bf866d83d06a1d3e33f40710b601b) |
+| 12-27 08:04 | `spend_fast`: 10 tUSDC to it, over the 5 tUSDC fast cap, sent instantly | [`382dc70d…44a7`](https://stellar.expert/explorer/testnet/tx/382dc70d63164ceae6d2298711a344c3dee96526e363a018a0bd0d6c0f4544a7) |
+| 12-27 08:04 | `set_allowlist`: the address is removed | [`cbf605f6…4e1c`](https://stellar.expert/explorer/testnet/tx/cbf605f614b19485d3290f7827fba7ab8431f28246f2c0c0c791358363e04e1c) |
+| 12-27 08:04 | `queue_transfer`: the same 10 tUSDC to it now has to wait | [`eee3a633…48fe`](https://stellar.expert/explorer/testnet/tx/eee3a633fbd21d4c4241c56f0fdb7359e50fc34de43bd5b255208a925ba248fe) |
+
+</details>
+
 ### Contracts and hashes
 
 | Artifact | Value |
