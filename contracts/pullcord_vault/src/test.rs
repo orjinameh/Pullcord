@@ -840,3 +840,136 @@ fn test_no_tusdc_is_created_or_lost_across_mixed_sequences() {
     // Guard against a sequence that only ever hits rejections.
     assert!(done.iter().all(|&n| n > 0), "not every action ran: {done:?}");
 }
+
+#[test]
+fn test_frozen_vault_refuses_to_settle_a_queued_transfer() {
+    let s = setup();
+    let vault = PullCordVaultClient::new(&s.env, &s.vault_id);
+    let token = token::Client::new(&s.env, &s.token_id);
+    let thief = Address::generate(&s.env);
+    let safe_haven = Address::generate(&s.env);
+
+    let qsig = sign_queue_digest(&s, &s.token_id, &thief, 500_0000000, 0);
+    let id = vault.queue_transfer(&s.token_id, &thief, &500_0000000, &0, &qsig);
+
+    // Pull the cord without naming the queued transfer.
+    let sig = sign_pull_digest(&s, None, &s.token_id, &safe_haven, 0, &s.rescue_sk, MLDSA_CONTEXT);
+    vault.pull_cord(&None, &s.token_id, &safe_haven, &0, &sig);
+
+    // Even with new funds in the vault and the delay over, it cannot leave.
+    TestUsdcClient::new(&s.env, &s.token_id).mint(&s.vault_id, &1000_0000000);
+    s.env.ledger().set_timestamp(START_TS + DELAY);
+    let res = vault.try_settle_queued(&id);
+    assert_contract_error(res, Error::HotKeyRevoked);
+    assert_eq!(token.balance(&thief), 0);
+    assert_eq!(token.balance(&s.vault_id), 1000_0000000);
+}
+
+#[test]
+fn test_cancelled_transfer_stays_cancelled_after_unfreeze() {
+    let s = setup();
+    let vault = PullCordVaultClient::new(&s.env, &s.vault_id);
+    let token = token::Client::new(&s.env, &s.token_id);
+    let thief = Address::generate(&s.env);
+    let safe_haven = Address::generate(&s.env);
+
+    let qsig = sign_queue_digest(&s, &s.token_id, &thief, 500_0000000, 0);
+    let id = vault.queue_transfer(&s.token_id, &thief, &500_0000000, &0, &qsig);
+    let sig = sign_pull_digest(&s, Some(id), &s.token_id, &safe_haven, 0, &s.rescue_sk, MLDSA_CONTEXT);
+    vault.pull_cord(&Some(id), &s.token_id, &safe_haven, &0, &sig);
+    let rotate = sign_rotate_digest(&s, &s.hot_pub, true, 1, &s.rescue_sk);
+    vault.rotate_hot_key(&s.hot_pub, &true, &1, &rotate);
+
+    TestUsdcClient::new(&s.env, &s.token_id).mint(&s.vault_id, &1000_0000000);
+    s.env.ledger().set_timestamp(START_TS + DELAY);
+    let res = vault.try_settle_queued(&id);
+    assert_contract_error(res, Error::AlreadyCancelled);
+    assert_eq!(token.balance(&thief), 0);
+}
+
+#[test]
+fn test_settle_opens_exactly_when_the_delay_ends() {
+    let s = setup();
+    let vault = PullCordVaultClient::new(&s.env, &s.vault_id);
+    let token = token::Client::new(&s.env, &s.token_id);
+    let to = Address::generate(&s.env);
+
+    let qsig = sign_queue_digest(&s, &s.token_id, &to, 500_0000000, 0);
+    let id = vault.queue_transfer(&s.token_id, &to, &500_0000000, &0, &qsig);
+
+    s.env.ledger().set_timestamp(START_TS + DELAY - 1);
+    let early = vault.try_settle_queued(&id);
+    assert_contract_error(early, Error::TimelockNotElapsed);
+    assert_eq!(token.balance(&to), 0);
+
+    s.env.ledger().set_timestamp(START_TS + DELAY);
+    vault.settle_queued(&id);
+    assert_eq!(token.balance(&to), 500_0000000);
+}
+
+#[test]
+fn test_removed_address_loses_instant_payments() {
+    let s = setup();
+    let vault = PullCordVaultClient::new(&s.env, &s.vault_id);
+    let token = token::Client::new(&s.env, &s.token_id);
+    let amount = 150_0000000; // above the fast cap
+
+    let remove = sign_allow_digest(&s, &s.allowed, false, 0, &s.rescue_sk);
+    vault.set_allowlist(&s.allowed, &false, &0, &remove);
+    assert!(!vault.is_allowed(&s.allowed));
+
+    let sig = sign_spend_digest(&s, &s.token_id, &s.allowed, amount, 0);
+    let res = vault.try_spend_fast(&s.token_id, &s.allowed, &amount, &0, &sig);
+    assert_contract_error(res, Error::ExceedsFastLane);
+    assert_eq!(token.balance(&s.allowed), 0);
+}
+
+#[test]
+fn test_old_rescue_signature_cannot_unfreeze_again() {
+    let s = setup();
+    let vault = PullCordVaultClient::new(&s.env, &s.vault_id);
+    let safe_haven = Address::generate(&s.env);
+
+    let first = sign_pull_digest(&s, None, &s.token_id, &safe_haven, 0, &s.rescue_sk, MLDSA_CONTEXT);
+    vault.pull_cord(&None, &s.token_id, &safe_haven, &0, &first);
+    let unfreeze = sign_rotate_digest(&s, &s.hot_pub, true, 1, &s.rescue_sk);
+    vault.rotate_hot_key(&s.hot_pub, &true, &1, &unfreeze);
+    let second = sign_pull_digest(&s, None, &s.token_id, &safe_haven, 2, &s.rescue_sk, MLDSA_CONTEXT);
+    vault.pull_cord(&None, &s.token_id, &safe_haven, &2, &second);
+
+    // Replaying the earlier unfreeze, with its old nonce or the current one, fails.
+    let replay = vault.try_rotate_hot_key(&s.hot_pub, &true, &1, &unfreeze);
+    assert_contract_error(replay, Error::BadNonce);
+    let renumbered = vault.try_rotate_hot_key(&s.hot_pub, &true, &3, &unfreeze);
+    assert!(renumbered.is_err());
+    assert!(vault.get_status().frozen);
+}
+
+#[test]
+fn test_rejects_reinit_bad_settings_and_bad_transfers() {
+    let s = setup();
+    let vault = PullCordVaultClient::new(&s.env, &s.vault_id);
+    let someone = Address::generate(&s.env);
+    let rescue_pub = BytesN::from_array(&s.env, &[0u8; 1952]);
+    let none: Vec<Address> = Vec::new(&s.env);
+
+    // Nobody can take over a vault by initialising it a second time.
+    let again = vault.try_init(&s.hot_pub, &rescue_pub, &FAST_CAP, &DAILY_CAP, &DELAY, &none);
+    assert_contract_error(again, Error::AlreadyInitialized);
+
+    let fresh_id = s.env.register(PullCordVault, ());
+    let fresh = PullCordVaultClient::new(&s.env, &fresh_id);
+    let short = fresh.try_init(&s.hot_pub, &rescue_pub, &FAST_CAP, &DAILY_CAP, &9, &none);
+    assert_contract_error(short, Error::InvalidAmount);
+    let inverted = fresh.try_init(&s.hot_pub, &rescue_pub, &DAILY_CAP, &FAST_CAP, &DELAY, &none);
+    assert_contract_error(inverted, Error::InvalidAmount);
+
+    // These are refused before any signature is looked at.
+    let blank = BytesN::from_array(&s.env, &[0u8; 64]);
+    let zero = vault.try_spend_fast(&s.token_id, &someone, &0, &0, &blank);
+    assert_contract_error(zero, Error::InvalidAmount);
+    let negative = vault.try_queue_transfer(&s.token_id, &someone, &-1, &0, &blank);
+    assert_contract_error(negative, Error::InvalidAmount);
+    let to_self = vault.try_queue_transfer(&s.token_id, &s.vault_id, &1, &0, &blank);
+    assert_contract_error(to_self, Error::SelfTransfer);
+}
