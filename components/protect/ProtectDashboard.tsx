@@ -415,7 +415,7 @@ export function ProtectDashboard({
       selectedCancelId === 'none'
         ? null
         : selectedCancelId === 'auto'
-          ? activePending[0]?.id ?? null
+          ? activePending[activePending.length - 1]?.id ?? null
           : Number(selectedCancelId);
 
     setCordBusy(true);
@@ -846,7 +846,7 @@ export function ProtectDashboard({
                         disabled={isFrozen || cordBusy}
                         className="mt-1 min-h-[44px] w-full rounded-xl border-2 border-[#0E1B33] bg-white px-2.5 py-2 font-mono text-base text-[#0E1B33] sm:min-h-[38px] sm:py-1.5 sm:text-xs"
                       >
-                        <option value="auto">Latest pending (#{activePending[0].id})</option>
+                        <option value="auto">Latest pending (#{activePending[activePending.length - 1].id})</option>
                         {activePending.map((item) => (
                           <option key={item.id} value={String(item.id)}>
                             #{item.id} · {formatTokenAmount(item.amount, 7)} tUSDC

@@ -30,16 +30,6 @@ export const FAUCET_MINT_CAP = (() => {
   return Number.isFinite(raw) && raw > 0 ? Math.min(raw, 500) : 100;
 })();
 
-export const FAUCET_RATE_LIMIT_PER_HOUR = (() => {
-  const raw = Number(process.env.FAUCET_RATE_LIMIT_PER_HOUR || '3');
-  return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 3;
-})();
-
-export const VAULT_CREATE_RATE_LIMIT_PER_HOUR = (() => {
-  const raw = Number(process.env.VAULT_CREATE_RATE_LIMIT_PER_HOUR || '5');
-  return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 5;
-})();
-
 export const HORIZON_URL =
   process.env.HORIZON_URL || 'https://horizon-testnet.stellar.org';
 

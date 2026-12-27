@@ -32,6 +32,8 @@ interface TryItTabProps {
   isActive: boolean;
   mode: 'live' | 'replay';
   sponsorLow?: boolean;
+  /** True until the health check has said whether Testnet is available. */
+  checking: boolean;
   runState: RunState;
   busy: boolean;
   busyLabel: string | null;
@@ -54,6 +56,7 @@ export function TryItTab({
   isActive,
   mode,
   sponsorLow = false,
+  checking,
   runState,
   busy,
   busyLabel,
@@ -117,7 +120,7 @@ export function TryItTab({
       }`}
     >
       <div className="flex flex-col gap-3">
-        {mode === 'replay' && (
+        {mode === 'replay' && !checking && (
           <div className="flex items-center justify-between gap-3 rounded-xl border-2 border-[#0E1B33] bg-[#FFF4DC] px-3.5 py-2 text-xs font-medium text-[#0E1B33] shadow-[0_2px_0_#0E1B33]">
             <span className="leading-snug">
               {sponsorLow ? (
@@ -456,10 +459,10 @@ export function TryItTab({
             <button
               type="button"
               onClick={onStepOne}
-              disabled={busy}
+              disabled={busy || checking}
               className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[#0E1B33] bg-[#FF5A47] px-5 py-2.5 text-center text-sm font-bold text-white shadow-[0_4px_0_#0E1B33] transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_0_#0E1B33] active:translate-y-0.5 active:shadow-[0_2px_0_#0E1B33] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FF5A47]/40 disabled:opacity-60 sm:w-auto sm:px-6"
             >
-              1. Hand the thief the key ($4,500)
+              {checking ? 'Checking Testnet…' : '1. Hand the thief the key ($4,500)'}
             </button>
           )}
           {step === 1 && !busy && (

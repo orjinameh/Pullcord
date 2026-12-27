@@ -339,7 +339,7 @@ SDK and relay tests (each folder installs on its own):
 (cd apps/api && npm install && npm test)   # needs the SDK built first
 ```
 
-Requirements: Node 20+, Rust 1.93+ with the `wasm32v1-none` target, `stellar-cli` 30+ for building the contracts.
+Requirements: Node 22.12+, Rust 1.93+ with the `wasm32v1-none` target, `stellar-cli` 30+ for building the contracts.
 
 ## Repository guide
 

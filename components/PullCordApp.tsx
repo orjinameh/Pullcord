@@ -147,6 +147,16 @@ export function PullCordApp() {
   const [disclosuresOpen, setDisclosuresOpen] = useState(false);
 
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const unsavedRescueRef = useRef(false);
+  const handleUnsavedRescue = useCallback((unsaved: boolean) => {
+    unsavedRescueRef.current = unsaved;
+  }, []);
+  const mayDiscardRescue = useCallback(() => {
+    if (!unsavedRescueRef.current) return true;
+    return window.confirm(
+      'Your rescue key is not saved yet. If you leave now it is lost for good and this vault can never be rescued. Leave anyway?',
+    );
+  }, []);
   const walletMenuRef = useRef<HTMLDivElement>(null);
   const receiptsRef = useRef<StoredReceipt[]>([]);
   const proofsOpenRef = useRef(false);
@@ -171,7 +181,14 @@ export function PullCordApp() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const onHash = () => setActiveTab(parseTabHash(window.location.hash));
+    const onHash = () => {
+      const next = parseTabHash(window.location.hash);
+      if (next !== 'protect' && !mayDiscardRescue()) {
+        window.history.replaceState(null, '', '#protect');
+        return;
+      }
+      setActiveTab(next);
+    };
     const rafId = window.requestAnimationFrame(() => {
       if (window.location.hash) onHash();
       const saved = readPersistedWallet();
@@ -192,7 +209,7 @@ export function PullCordApp() {
         window.clearTimeout(toastTimerRef.current);
       }
     };
-  }, []);
+  }, [mayDiscardRescue]);
 
   useEffect(() => {
     if (!walletMenuOpen) return;
@@ -236,12 +253,13 @@ export function PullCordApp() {
   }, []);
 
   const selectTab = useCallback((id: TabId) => {
+    if (id !== 'protect' && !mayDiscardRescue()) return;
     setActiveTab(id);
     setError(null);
     if (typeof window !== 'undefined') {
       window.history.replaceState(null, '', `#${id}`);
     }
-  }, []);
+  }, [mayDiscardRescue]);
 
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const idx = TABS.findIndex((t) => t.id === activeTab);
@@ -394,21 +412,30 @@ export function PullCordApp() {
     setBusy(true);
     try {
       const activeSession = await ensureLiveSession();
-      setBusyLabel('Simulating standard wallet drain ($4,500)…');
-      const drain = await client.simulateOldAccountDrain(activeSession, '4500');
-      const drainProof = proofFromTx(
-        'oldDrain',
-        'Standard wallet drained',
-        'Classic account emptied immediately',
-        drain,
-        activeSession.explorerBaseUrl,
-        '4500',
+      // On a retry, do not drain the same wallet twice: it no longer holds enough.
+      const alreadyDrained = runState.proofs.some(
+        (p) => p.id === 'oldDrain' && p.kind === 'confirmed',
       );
-      setRunState((prev) => ({
-        ...prev,
-        proofs: mergeProof(prev.proofs, drainProof),
-      }));
-      addReceipt(proofToStoredReceipt(drainProof, activeSession.contractIds.pullCordVault));
+      if (!alreadyDrained) {
+        setBusyLabel('Simulating standard wallet drain ($4,500)…');
+        const drain = await client.simulateOldAccountDrain(activeSession, '4500');
+        if (!drain.ok) {
+          throw new Error(drain.errorMessage ?? drain.errorCode ?? 'Wallet drain failed');
+        }
+        const drainProof = proofFromTx(
+          'oldDrain',
+          'Standard wallet drained',
+          'Classic account emptied immediately',
+          drain,
+          activeSession.explorerBaseUrl,
+          '4500',
+        );
+        setRunState((prev) => ({
+          ...prev,
+          proofs: mergeProof(prev.proofs, drainProof),
+        }));
+        addReceipt(proofToStoredReceipt(drainProof, activeSession.contractIds.pullCordVault));
+      }
 
       setBusyLabel('Testing direct bypass rejection…');
       const bypass = await client.attemptDirectBypass(activeSession, '4500');
@@ -451,7 +478,7 @@ export function PullCordApp() {
       setBusy(false);
       setBusyLabel(null);
     }
-  }, [mode, ensureLiveSession, client, refreshLiveBalances, addReceipt]);
+  }, [mode, runState.proofs, ensureLiveSession, client, refreshLiveBalances, addReceipt]);
 
   const handleStepTwo = useCallback(async () => {
     setError(null);
@@ -591,6 +618,7 @@ export function PullCordApp() {
   };
 
   const handleDisconnect = async () => {
+    if (!mayDiscardRescue()) return;
     await disconnectWallet();
     setWallet(null);
     setWalletMenuOpen(false);
@@ -818,12 +846,14 @@ export function PullCordApp() {
                 onWatchDemo={() => selectTab('demo')}
                 onReceipt={addReceipt}
                 onActiveVaultChange={setActiveProtectVault}
+                onUnsavedRescueChange={handleUnsavedRescue}
               />
             )}
             {activeTab === 'demo' && (
               <TryItTab
                 isActive={docVisible && activeTab === 'demo'}
                 mode={mode}
+                checking={!healthChecked}
                 sponsorLow={sponsorLow}
                 runState={runState}
                 busy={busy}

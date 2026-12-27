@@ -200,6 +200,17 @@ export async function submitTransaction(
   }
   const sent = await server.sendTransaction(tx);
   const txHash = sent.hash;
+  const badSequence =
+    sent.status === 'ERROR' && sent.errorResult?.result.type === 'txBadSeq';
+  if (sent.status === 'TRY_AGAIN_LATER' || badSequence) {
+    // Nothing was applied: another request is using the source account right now.
+    return {
+      ok: false,
+      status: 'NOT_SENT',
+      errorCode: 'NetworkBusy',
+      errorMessage: 'Testnet is busy with another request. Please try again.',
+    };
+  }
   if (sent.status === 'ERROR') {
     let message = 'Transaction rejected by RPC';
     try {
@@ -267,20 +278,38 @@ export async function submitTransaction(
   };
 }
 
+const BUSY_RETRIES = 5;
+
+/**
+ * Every visitor shares one sponsor account, so two requests can pick the same sequence
+ * number. A refused transaction is rebuilt with a fresh sequence number after a short,
+ * random wait.
+ */
+async function retryWhileBusy(attempt: () => Promise<TxProof>): Promise<TxProof> {
+  let proof = await attempt();
+  for (let i = 0; i < BUSY_RETRIES && proof.status === 'NOT_SENT'; i++) {
+    await sleep(1500 + Math.random() * 2000);
+    proof = await attempt();
+  }
+  return proof;
+}
+
 export async function submitClassicOps(
   operations: ReturnType<typeof Operation.createAccount>[],
   source: Keypair = getSponsorKeypair(),
 ): Promise<TxProof> {
   await ensureSponsorFunded();
-  const account = await server.getAccount(source.publicKey());
-  const tx = new TransactionBuilder(account, {
-    fee: BASE_FEE,
-    networkPassphrase: NETWORK_PASSPHRASE,
-  }).addOperation(operations[0]);
-  for (const op of operations.slice(1)) tx.addOperation(op);
-  const built = tx.setTimeout(120).build();
-  built.sign(source);
-  return submitTransaction(built);
+  return retryWhileBusy(async () => {
+    const account = await server.getAccount(source.publicKey());
+    const tx = new TransactionBuilder(account, {
+      fee: BASE_FEE,
+      networkPassphrase: NETWORK_PASSPHRASE,
+    }).addOperation(operations[0]);
+    for (const op of operations.slice(1)) tx.addOperation(op);
+    const built = tx.setTimeout(120).build();
+    built.sign(source);
+    return submitTransaction(built);
+  });
 }
 
 export function computeContractId(
@@ -314,36 +343,38 @@ export async function createContractFromWasmHash(opts: {
   const wasmHashBytes =
     typeof opts.wasmHash === 'string' ? hexToBytes(opts.wasmHash) : opts.wasmHash;
   const contractId = computeContractId(source.publicKey(), opts.salt);
-  const account = await server.getAccount(source.publicKey());
-  const tx = new TransactionBuilder(account, {
-    fee: BASE_FEE,
-    networkPassphrase: NETWORK_PASSPHRASE,
-  })
-    .addOperation(
-      Operation.createCustomContract({
-        address: new Address(source.publicKey()),
-        wasmHash: wasmHashBytes,
-        salt: opts.salt,
-        constructorArgs: opts.constructorArgs ?? [],
-      }),
-    )
-    .setTimeout(120)
-    .build();
-  const sim = await server.simulateTransaction(tx);
-  if (rpc.Api.isSimulationError(sim)) {
-    return { ...proofFromSimulationError(sim.error), contractId };
-  }
-  if (rpc.Api.isSimulationRestore(sim)) {
-    return {
-      ok: false,
-      status: 'SIMULATION_FAILED',
-      errorCode: 'RestoreRequired',
-      contractId,
-    };
-  }
-  const assembled = rpc.assembleTransaction(tx, sim).build();
-  assembled.sign(source);
-  return { ...(await submitTransaction(assembled)), contractId };
+  const proof = await retryWhileBusy(async () => {
+    const account = await server.getAccount(source.publicKey());
+    const tx = new TransactionBuilder(account, {
+      fee: BASE_FEE,
+      networkPassphrase: NETWORK_PASSPHRASE,
+    })
+      .addOperation(
+        Operation.createCustomContract({
+          address: new Address(source.publicKey()),
+          wasmHash: wasmHashBytes,
+          salt: opts.salt,
+          constructorArgs: opts.constructorArgs ?? [],
+        }),
+      )
+      .setTimeout(120)
+      .build();
+    const sim = await server.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(sim)) {
+      return proofFromSimulationError(sim.error);
+    }
+    if (rpc.Api.isSimulationRestore(sim)) {
+      return {
+        ok: false,
+        status: 'SIMULATION_FAILED',
+        errorCode: 'RestoreRequired',
+      };
+    }
+    const assembled = rpc.assembleTransaction(tx, sim).build();
+    assembled.sign(source);
+    return submitTransaction(assembled);
+  });
+  return { ...proof, contractId };
 }
 
 export async function invokeContract(opts: {
@@ -355,42 +386,44 @@ export async function invokeContract(opts: {
   simulateOnly?: boolean;
 }): Promise<TxProof> {
   const source = opts.source ?? (await ensureSponsorFunded());
-  const account = await server.getAccount(source.publicKey());
-  const tx = new TransactionBuilder(account, {
-    fee: BASE_FEE,
-    networkPassphrase: NETWORK_PASSPHRASE,
-  })
-    .addOperation(
-      Operation.invokeContractFunction({
-        contract: opts.contractId,
-        function: opts.fn,
-        args: opts.args,
-        auth: opts.auth ?? [],
-      }),
-    )
-    .setTimeout(120)
-    .build();
-  const sim = await server.simulateTransaction(tx);
-  if (rpc.Api.isSimulationError(sim)) return proofFromSimulationError(sim.error);
-  if (rpc.Api.isSimulationRestore(sim)) {
-    return {
-      ok: false,
-      status: 'SIMULATION_FAILED',
-      errorCode: 'RestoreRequired',
-      errorMessage: 'Simulation requires ledger entry restoration',
-    };
-  }
-  if (opts.simulateOnly) {
-    const retval = sim.result?.retval;
-    return {
-      ok: true,
-      status: 'SIMULATED',
-      result: retval ? jsonSafe(scValToNative(retval)) : undefined,
-    };
-  }
-  const assembled = rpc.assembleTransaction(tx, sim).build();
-  assembled.sign(source);
-  return submitTransaction(assembled);
+  return retryWhileBusy(async () => {
+    const account = await server.getAccount(source.publicKey());
+    const tx = new TransactionBuilder(account, {
+      fee: BASE_FEE,
+      networkPassphrase: NETWORK_PASSPHRASE,
+    })
+      .addOperation(
+        Operation.invokeContractFunction({
+          contract: opts.contractId,
+          function: opts.fn,
+          args: opts.args,
+          auth: opts.auth ?? [],
+        }),
+      )
+      .setTimeout(120)
+      .build();
+    const sim = await server.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(sim)) return proofFromSimulationError(sim.error);
+    if (rpc.Api.isSimulationRestore(sim)) {
+      return {
+        ok: false,
+        status: 'SIMULATION_FAILED',
+        errorCode: 'RestoreRequired',
+        errorMessage: 'Simulation requires ledger entry restoration',
+      };
+    }
+    if (opts.simulateOnly) {
+      const retval = sim.result?.retval;
+      return {
+        ok: true,
+        status: 'SIMULATED',
+        result: retval ? jsonSafe(scValToNative(retval)) : undefined,
+      };
+    }
+    const assembled = rpc.assembleTransaction(tx, sim).build();
+    assembled.sign(source);
+    return submitTransaction(assembled);
+  });
 }
 
 function credentialAddress(entry: xdr.SorobanAuthorizationEntry): string | undefined {

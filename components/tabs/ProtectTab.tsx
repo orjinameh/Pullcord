@@ -65,6 +65,8 @@ interface ProtectTabProps {
   onWatchDemo: () => void;
   onReceipt: (receipt: StoredReceipt) => void;
   onActiveVaultChange: (info: { vaultId: string; rescueFingerprint: string } | null) => void;
+  /** True while a rescue key exists only in memory. */
+  onUnsavedRescueChange: (unsaved: boolean) => void;
 }
 
 interface FaucetResult {
@@ -100,6 +102,7 @@ export function ProtectTab({
   onWatchDemo,
   onReceipt,
   onActiveVaultChange,
+  onUnsavedRescueChange,
 }: ProtectTabProps) {
   const [step, setStep] = useState<ProtectStep>(wallet ? 'create' : 'connect');
   const [savedVaults, setSavedVaults] = useState<SavedVaultMeta[]>([]);
@@ -142,6 +145,22 @@ export function ProtectTab({
   const [vaultError, setVaultError] = useState<string | null>(null);
   const [vaultLoading, setVaultLoading] = useState(false);
 
+  // Leaving the page or this tab now would destroy the only copy of the rescue key.
+  const rescueUnsaved = createBusy || Boolean(pendingRescue);
+  useEffect(() => {
+    onUnsavedRescueChange(rescueUnsaved);
+    if (!rescueUnsaved) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      onUnsavedRescueChange(false);
+    };
+  }, [rescueUnsaved, onUnsavedRescueChange]);
+
   // Sync saved vaults and check if Testnet account exists whenever wallet changes
   useEffect(() => {
     let active = true;
@@ -161,7 +180,7 @@ export function ProtectTab({
       setSavedVaults(list);
       if (list.length > 0) {
         setActiveVault((prev) => prev ?? list[0]);
-        setStep((prev) => (prev === 'connect' ? 'dashboard' : prev));
+        setStep((prev) => (prev === 'deposit' ? prev : 'dashboard'));
       } else {
         setStep((prev) => (prev === 'connect' ? 'create' : prev));
       }

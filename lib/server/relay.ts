@@ -159,38 +159,22 @@ export async function relaySignedClassic(req: SignedClassicRequest): Promise<TxP
     );
   }
   const ops = inner.operations;
-  if (ops.length !== 1 || ops[0].type !== 'invokeHostFunction') {
-    throw httpError(
-      403,
-      'MethodNotAllowed',
-      'Only a single invokeHostFunction operation is allowed',
-    );
+  const op = ops[0];
+  if (ops.length !== 1 || op.type !== 'invokeHostFunction') {
+    throw httpError(403, 'MethodNotAllowed', 'Only a single invokeHostFunction operation is allowed');
+  }
+  // Anything that cannot be read as a contract call is refused.
+  if (op.func.type !== 'hostFunctionTypeInvokeContract') {
+    throw httpError(403, 'MethodNotAllowed', 'Only contract calls are allowed');
   }
   const tokenId = getTestUsdcContractId() ?? session.tokenId;
-  const op = ops[0] as unknown as { func?: unknown };
-  if (op.func && typeof op.func === 'object') {
-    try {
-      const func = op.func as {
-        invokeContract?: () => { contractAddress: unknown; functionName: unknown };
-      };
-      if (typeof func.invokeContract === 'function') {
-        const invoke = func.invokeContract();
-        const contract = Address.fromScAddress(invoke.contractAddress as never).toString();
-        const fn = String(invoke.functionName);
-        if (contract !== tokenId) {
-          throw httpError(
-            403,
-            'ContractNotProvisioned',
-            'Signed classic envelope target is not test_usdc',
-          );
-        }
-        if (!isAllowedTokenMethod(fn)) {
-          throw httpError(403, 'MethodNotAllowed', `test_usdc.${fn} is not allowed`);
-        }
-      }
-    } catch (err) {
-      if ((err as { statusCode?: number }).statusCode) throw err;
-    }
+  const contract = Address.fromScAddress(op.func.invokeContract.contractAddress).toString();
+  const fn = op.func.invokeContract.functionName.toString();
+  if (contract !== tokenId) {
+    throw httpError(403, 'ContractNotProvisioned', 'Signed classic envelope target is not test_usdc');
+  }
+  if (!isAllowedTokenMethod(fn)) {
+    throw httpError(403, 'MethodNotAllowed', `test_usdc.${fn} is not allowed`);
   }
   return submitSignedClassicXdr(req.signedClassicXdr);
 }
