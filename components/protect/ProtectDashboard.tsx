@@ -35,6 +35,7 @@ import { DEFAULT_EXPLORER_URL, pullVaultCord, isAllowlisted,
   replaceDeviceKey,
   sendFromVault, settleTransfer } from '@/lib/protect-client';
 import type { UnfreezeResult } from '@/lib/protect-client';
+import { AllowlistCard } from '@/components/protect/AllowlistCard';
 import { AlertsCard } from '@/components/protect/AlertsCard';
 import { UnfreezeCard } from '@/components/protect/UnfreezeCard';
 import type { StoredReceipt } from '@/lib/receipts';
@@ -207,6 +208,7 @@ export function ProtectDashboard({
   const isFrozen = Boolean(liveState?.status.frozen);
 
   const [allowlistedTo, setAllowlistedTo] = useState<string | null>(null);
+  const [allowlistVersion, setAllowlistVersion] = useState(0);
 
   useEffect(() => {
     const destination = sendTo.trim();
@@ -218,7 +220,7 @@ export function ProtectDashboard({
     return () => {
       stale = true;
     };
-  }, [sendTo, vault.vaultId]);
+  }, [sendTo, vault.vaultId, allowlistVersion]);
 
   const sendPreviewLane = useMemo(() => {
     try {
@@ -517,6 +519,32 @@ export function ProtectDashboard({
       });
     }
     void fetchLive();
+  };
+
+  const handleAllowlistChanged = (change: {
+    target: string;
+    allowed: boolean;
+    txHash?: string;
+    ledger?: number | null;
+    explorerUrl?: string;
+  }) => {
+    setAllowlistVersion((v) => v + 1);
+    if (!change.txHash) return;
+    const url = change.explorerUrl || explorerTxUrl(DEFAULT_EXPLORER_URL, change.txHash);
+    const title = change.allowed ? 'Trusted address added' : 'Trusted address removed';
+    appendTx({ id: change.txHash, label: title, txHash: change.txHash, explorerUrl: url, detail: shortenAddress(change.target) });
+    onReceipt?.({
+      id: `protect:${change.txHash}`,
+      source: 'protect',
+      vaultId: vault.vaultId,
+      title,
+      subtitle: `${shortenAddress(change.target)}, signed by the rescue key`,
+      status: 'confirmed',
+      txHash: change.txHash,
+      ledger: change.ledger ?? null,
+      explorerUrl: url,
+      timestamp: new Date().toISOString(),
+    });
   };
 
   return (
@@ -895,6 +923,10 @@ export function ProtectDashboard({
           </div>
         </div>
       </div>
+
+      {vault.relayToken && !isFrozen && (
+        <AllowlistCard client={client} vault={vault} onChanged={handleAllowlistChanged} />
+      )}
 
       {vault.relayToken && <AlertsCard relayToken={vault.relayToken} />}
 

@@ -55,7 +55,7 @@ Three lanes, enforced by the contract rather than by the app:
 | Role | Held by | Can do | Cannot do |
 |---|---|---|---|
 | Hot key (Ed25519) | The device you use day to day | Fast-lane payments, queue large transfers | Change limits, the allowlist or the rescue key, unfreeze, or skip the delay |
-| Rescue key (ML-DSA-65) | You, offline (a file) | Pull the cord, rotate the hot key, edit the allowlist (contract only) | Make ordinary payments. It is the most powerful key, so keep it offline |
+| Rescue key (ML-DSA-65) | You, offline (a file) | Pull the cord, rotate the hot key, edit the allowlist | Make ordinary payments. It is the most powerful key, so keep it offline |
 | Safe Haven | A clean address you choose when pulling the cord | Receives the swept funds | n/a |
 | Fee sponsor | The app's relay | Pays transaction fees so a drained XLM balance cannot block a rescue | It cannot forge a rescue signature; it only submits payloads that are already signed |
 
@@ -91,7 +91,8 @@ The server creates throwaway keys, a fresh vault and a clean Safe Haven, funds t
 5. **Deposit** tUSDC from your wallet. You sign this transaction and pay its fee.
 6. **Connect alerts** with *Get Telegram alerts*.
 7. **Send** from the vault with the device key (a large transfer waits, then completes with *Send now*), and **pull the cord** by uploading the rescue key file and naming a Safe Haven address (and, optionally, a pending transfer to cancel).
-8. **Unfreeze** when you are safe again: load the rescue key file, and the app cancels any open queued transfers and rotates to a new device key.
+8. **Trust an address** under *Trusted addresses* so it can be paid instantly above the fast-lane limit (the daily cap still applies). This needs the rescue key file.
+9. **Unfreeze** when you are safe again: load the rescue key file, and the app cancels any open queued transfers and rotates to a new device key.
 
 The **Proofs** drawer lists your transactions with explorer links and keeps them in this browser (local storage), so a refresh does not lose them. From the drawer you can print a **Rescue Card** with your vault ID and the rescue key's fingerprint. It never contains the key itself.
 
@@ -285,7 +286,7 @@ SHA-256("PULLCORD_V1:" || network_id || contract_id (XDR) || action_tag || nonce
 - **The daily cap counts instant payments only, per UTC day** (not a rolling 24 hours). Queued transfers are controlled by the delay and the cord.
 - **One cancel per cord.** `pull_cord` cancels one queued transfer per call. Other queued transfers cannot settle while the vault is frozen (`settle_queued` rejects frozen vaults), and the unfreeze flow cancels them before reopening it.
 - **Unfreezing needs the rescue key.** A frozen vault stays frozen until the owner runs a rescue-signed `rotate_hot_key`. The app first cancels every open queued transfer (one signature each), then installs a new device key. It refuses to unfreeze if it cannot read every queued transfer, and it reads at most 200.
-- **The allowlist is chosen when you create the vault.** The contract lets the rescue key change it, but the app has no screen for that yet.
+- **Trusted addresses can be checked, not listed.** Under *Trusted addresses* you can check any address and add or remove it with the rescue key file. The contract stores one flag per address, so the app cannot show the whole list.
 - **Alerts are best-effort.** They depend on Goldsky, the app and Telegram being up, and they warn you without stopping anything: the holding-lane delay and the cord do that. A fast-lane spend has already happened when its alert arrives. The app stores the Telegram chat ID and the vault it is connected to.
 - **The app limits sponsored requests.** The faucet gives up to 100 tUSDC per request, 3 requests per hour per wallet; vault creation is capped at 5 per hour per wallet. There are also per-network limits.
 - **The fee sponsor is a trusted relay for liveness, not for safety.** If it is down, you cannot submit through the app; it can never forge a rescue signature or redirect funds.

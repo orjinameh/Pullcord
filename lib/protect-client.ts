@@ -275,6 +275,11 @@ function relayArgBytesN(size: number, bytes: Uint8Array): RelayArg {
  * If the read fails the answer is false, so the transfer takes the safer holding lane.
  */
 export async function isAllowlisted(vaultId: string, address: string): Promise<boolean> {
+  return (await readAllowlisted(vaultId, address)) === true;
+}
+
+/** Like `isAllowlisted`, but returns null when the chain could not be read. */
+export async function readAllowlisted(vaultId: string, address: string): Promise<boolean | null> {
   try {
     const server = new rpc.Server(DEFAULT_RPC_URL);
     const tx = new TransactionBuilder(new Account(Keypair.random().publicKey(), '0'), {
@@ -285,10 +290,10 @@ export async function isAllowlisted(vaultId: string, address: string): Promise<b
       .setTimeout(30)
       .build();
     const sim = await server.simulateTransaction(tx);
-    if (!rpc.Api.isSimulationSuccess(sim) || !sim.result) return false;
+    if (!rpc.Api.isSimulationSuccess(sim) || !sim.result) return null;
     return scValToNative(sim.result.retval) === true;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -637,6 +642,72 @@ export async function replaceDeviceKey(params: {
   await saveDeviceKey(vault.vaultId, hotKeypair);
   return {
     hotKeypair,
+    txHash: proof?.txHash ?? undefined,
+    ledger: proof?.ledger ?? null,
+    explorerUrl: proof?.explorerUrl ?? undefined,
+  };
+}
+
+export interface AllowlistResult {
+  txHash?: string;
+  ledger?: number | null;
+  explorerUrl?: string;
+}
+
+/** Adds or removes a trusted address with a rescue-signed `set_allowlist`. */
+export async function updateAllowlist(params: {
+  client: PullCordClient;
+  vault: SavedVaultMeta;
+  rescueKeypair: RescueKeypair;
+  target: string;
+  allowed: boolean;
+}): Promise<AllowlistResult> {
+  const { client, vault, rescueKeypair, target, allowed } = params;
+  const live = await client.getLiveState(vault.vaultId, [vault.vaultId]);
+  const nonce = live.status.rescueNonce;
+  const sig = signRescueAction(
+    {
+      action: 'SET_ALLOW',
+      networkPassphrase: DEFAULT_NETWORK_PASSPHRASE,
+      contractId: vault.vaultId,
+      target,
+      allowed,
+      nonce,
+    },
+    rescueKeypair,
+  );
+
+  let proof: (TxProof & { message?: string }) | null = null;
+  let failure = 'Could not change the trusted list.';
+  try {
+    const res = await fetch('/api/relay/submit', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        sessionToken: vault.relayToken,
+        contractId: vault.vaultId,
+        fn: 'set_allowlist',
+        args: [
+          relayArgAddress(target),
+          { type: 'bool', value: allowed },
+          relayArgU64(nonce),
+          relayArgBytesN(3309, sig),
+        ],
+      }),
+    });
+    const body = (await res.json()) as TxProof & { message?: string };
+    if (res.ok && body.ok) proof = body;
+    else failure = body.message || body.errorMessage || body.errorCode || failure;
+  } catch (err) {
+    failure = err instanceof Error ? err.message : failure;
+  }
+
+  // The request may have timed out after the transaction landed. Trust the chain.
+  if (!proof && (await readAllowlisted(vault.vaultId, target)) !== allowed) {
+    throw new Error(failure);
+  }
+
+  return {
     txHash: proof?.txHash ?? undefined,
     ledger: proof?.ledger ?? null,
     explorerUrl: proof?.explorerUrl ?? undefined,
