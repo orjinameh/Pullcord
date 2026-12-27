@@ -3,6 +3,9 @@
 **A freeze card and undo button for a stolen Stellar wallet.**
 
 [![CI](https://github.com/orjinameh/Pullcord/actions/workflows/ci.yml/badge.svg)](https://github.com/orjinameh/Pullcord/actions/workflows/ci.yml)
+[![Live app](https://img.shields.io/badge/live-Stellar%20Testnet-2ea44f)](https://pullcord-bay.vercel.app)
+[![ML-DSA-65](https://img.shields.io/badge/ML--DSA--65-verified%20on--chain-3b4b7a)](#what-it-does)
+[![On-chain proof](https://img.shields.io/badge/on--chain-proof-ffcc66)](#on-chain-proof)
 
 Live app: **https://pullcord-bay.vercel.app** · Stellar Testnet · not audited
 
