@@ -35,7 +35,7 @@ const LANES: Array<{
     title: 'Fast lane',
     tag: '$15 passes instantly',
     accent: 'bg-[#10B5A0]',
-    detail: 'Small everyday spends settle right away within your configured cap.',
+    detail: 'Small spends settle right away, with a limit per payment and a total per day, so many small ones cannot drain the vault.',
   },
   {
     id: 'hold',
